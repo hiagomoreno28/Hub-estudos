@@ -1,0 +1,485 @@
+'use strict';
+const $ = (id) => document.getElementById(id);
+const nat = window.Nativo || null;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (x, d = 0) => x.toLocaleString('pt-BR', { maximumFractionDigits: d });
+const pl = (n, um, varios) => num(n) + ' ' + (n === 1 ? um : varios);
+const data = (n, o) => new Date(n * DIA).toLocaleDateString('pt-BR', { timeZone: 'UTC', ...o });
+const curta = (n) => data(n, { day: '2-digit', month: '2-digit' });
+const longa = (n) => data(n, { day: 'numeric', month: 'long' });
+
+/* ---------- dados ---------- */
+const CHAVE = 'estudos';
+let E, primeira = false;
+try { E = validar(JSON.parse(localStorage.getItem(CHAVE))); } catch { E = null; }
+if (!E) {
+  // Um arquivo que não abriu fica guardado à parte, em vez de ser apagado pelo novo.
+  const velho = localStorage.getItem(CHAVE);
+  if (velho) localStorage.setItem(CHAVE + '-ilegivel', velho);
+  E = novo(); primeira = true;
+}
+const salva = () => { try { localStorage.setItem(CHAVE, JSON.stringify(E)); return true; } catch { avisa('Não consegui salvar. Libere espaço no tablet.'); return false; } };
+
+/* Folhas escritas à mão ficam no IndexedDB, uma por tópico: listas de traços com x, y e pressão. */
+const banco = new Promise((ok) => {
+  const p = indexedDB.open('folhas', 1);
+  p.onupgradeneeded = () => p.result.createObjectStore('f');
+  p.onsuccess = () => ok(p.result); p.onerror = () => ok(null);
+});
+const folhas = async (modo, f) => { const b = await banco; if (!b) return null; return new Promise((ok) => { const t = b.transaction('f', modo), r = f(t.objectStore('f')); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => ok(null); }); };
+const folhaLe = (k) => folhas('readonly', (s) => s.get(k)), folhaGrava = (k, v) => folhas('readwrite', (s) => (v.length ? s.put(v, k) : s.delete(k)));
+
+/* ---------- peças de tela ---------- */
+const IC = {
+  inicio: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', ciclo: 'M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4', numeros: 'M5 20V11M12 20V4M19 20v-6',
+  ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M13 4.5v5M11 14.5v5', seta: 'M9 6l6 6-6 6', volta: 'M15 6l-6 6 6 6', foto: 'M4 8h4l2-3h4l2 3h4v11H4zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', revisao: 'M5 4h11l3 3v13H5zM9 12l2.5 2.5L15.5 10', ok: 'M5 12.5l4.5 4.5L19 7.5', x: 'M6 6l12 12M18 6L6 18', lixo: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', baixa: 'M12 4v11M8 11l4 4 4-4M5 20h14', sobe: 'M12 15V4M8 8l4-4 4 4M5 20h14', dia: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', mais: 'M12 5v14M5 12h14',
+};
+const ic = (k, s = 20) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[k]}"/></svg>`;
+const dot = (c) => `<span class="d" style="--p:${c == null ? 'var(--mudo)' : `var(--c${+c})`}"></span>`;
+const SETA = `<span class="mu">${ic('seta', 18)}</span>`;
+const tit = (t, r = '') => `<div class="x tit"><h2 class="sec">${t}</h2><span class="m mu">${r}</span></div>`;
+const cab = (o, t, r = '') => `<header class="x"><div><p class="m mu">${o}</p><h1>${t}</h1></div>${r}</header>`;
+const voltar = (t) => `<button class="voltar" data-a="voltar">${ic('volta', 18)}${t}</button>`;
+const passo = (t, k, v, s = '') => `<div class="r" style="min-height:64px"><span class="g">${t}${s}</span><button class="q" data-seg data-a="muda" data-k="${k}" data-d="-1" aria-label="Menos ${t.toLowerCase()}">−</button><span class="v" id="v-${k}">${v}</span><button class="q" data-seg data-a="muda" data-k="${k}" data-d="1" aria-label="Mais ${t.toLowerCase()}">+</button></div>`;
+const linhaDia = () => `<div class="r" style="min-height:64px"><span class="g">Dia</span><button class="q" data-a="dia" data-d="-1" aria-label="Dia anterior">−</button><span class="v" style="width:104px;font-size:15px">${R.dia === hojeN() ? 'Hoje' : R.dia === hojeN() - 1 ? 'Ontem' : data(R.dia, { weekday: 'short' }).replace('.', '') + ' ' + curta(R.dia)}</span><button class="q" data-a="dia" data-d="1" aria-label="Dia seguinte" ${R.dia >= hojeN() ? 'disabled style="opacity:.4"' : ''}>+</button></div>`;
+const cor = (id) => (id === 'rev' ? null : materia(E, id)?.cor);
+const nome = (id) => (id === 'rev' ? 'Revisão' : materia(E, id)?.nome || id);
+
+const NAV = [['inicio', 'Início'], ['ciclo', 'Ciclo'], ['numeros', 'Números']];
+const menu = (a) => `<nav aria-label="Principal"><span>Estudos</span>${NAV.map(([k, t]) => `<button data-a="ir" data-t="${k}"${k === a ? ' aria-current="page"' : ''}>${ic(k)}${t}</button>`).join('')}<button class="fim" data-a="ajustes">${ic('ajustes')}Ajustes</button></nav>`;
+
+/* ---------- estado da tela ---------- */
+let T = 'inicio', sel = 0, roda = null, matSel = null, R = null, P = null, folhaAberta = null, relogio = 0;
+const rolagem = {};
+
+function mostra(t = T) {
+  const troca = t !== T, m0 = document.querySelector('main');
+  if (m0) rolagem[T] = m0.scrollTop;
+  T = t;
+  soltaFolha();
+  $('app').innerHTML = TELAS[T]();
+  const m = document.querySelector('main');
+  if (troca) m.classList.add('entra'); else m.scrollTop = rolagem[T] || 0;
+  if (T === 'sessao') abreFolha();
+  bate();
+}
+
+/* ---------- início ---------- */
+/** As sessões que cabem no dia, com as revisões vencidas no fim. */
+function doDia() {
+  const l = sessoes(E).filter((s) => !s.feita).slice(0, E.porDia), v = vencidas(E, hojeN());
+  return [...l, ...(v.length ? [{ rev: v }] : [])];
+}
+const passos = (s) => (s.rev
+  ? s.rev.slice(0, 6).map((r) => ({ t: r.assunto + ', 5 a 10 questões', b: 'gran' }))
+  : s.agora.redacao ? [{ t: s.agora.t }, { t: 'Conferir pelos critérios da banca' }]
+    : [...(s.agora.aula ? [{ t: s.agora.t, b: 'pdf' }] : []), { t: '15 questões do tópico', b: 'gran' }, ...(s.agora.aula ? [{ t: 'Vídeo só no que travou', b: 'gran' }] : [])]);
+
+function previa(s) {
+  if (!s) return `<section class="c col enche"><h2>Nada na volta</h2><p class="s">Aumente as sessões de alguma matéria no Ciclo.</p></section>`;
+  const M = s.m, semQ = M && !E.registros.some((r) => r.m === M.id && r.q), vistas = M ? M.fila.filter((a) => a.ok).length : 0;
+  const l = s.rev ? [['Erros', 'Refazer o que você errou em cada assunto.'], ['5 a 10', 'Questões novas de cada um.'], ['Fim', 'Marcar o que revisou. O próximo prazo sai sozinho.']]
+    : [s.agora.redacao ? ['S Pen', s.agora.t.replace(', com a S Pen', '') + ', na folha da sessão.'] : s.agora.aula ? [M.id === 'leg' ? 'Lei' : 'PDF', 'Ler ' + esc(s.agora.t) + '.'] : ['Rever', 'O que ficou marcado nas suas folhas.'],
+      ...(s.agora.redacao ? [] : [['15', 'Questões do tópico.' + (semQ && vistas ? ` Você fez ${pl(vistas, 'aula', 'aulas')} e ainda nenhuma questão.` : '')]]), ['Depois', 'Na próxima vez, ' + esc(s.depois.t) + '.']];
+  const chave = s.rev ? '' : s.id + '|' + s.agora.top;
+  return `<section class="c col enche" aria-label="Prévia da sessão"><div><p class="m mu">${s.rev ? 'Fora do ciclo, na última sessão' : `Sessão ${s.i + 1} da volta${s.i === E.ciclo.feitas ? ', a próxima' : ''}`}</p><h2 style="margin-top:6px;display:flex;align-items:center;gap:10px">${dot(s.rev ? null : M.cor)}${s.rev ? 'Revisões vencidas' : esc(M.nome)}</h2><p class="s" style="margin-top:2px">${s.rev ? pl(s.rev.length, 'assunto', 'assuntos') : esc(s.agora.t)}</p></div>
+<ol class="passos enche">${l.map(([a, b]) => `<li><span class="m mu">${a}</span><span>${b}</span></li>`).join('')}</ol>
+<div class="bts"><button class="b p g" data-a="comecar">Começar</button>${s.rev ? '<button class="b" data-a="revisoes">Ver assuntos</button>' : s.agora.aula ? `<button class="b" data-a="pdf" data-k="${esc(chave)}">Abrir PDF</button>` : ''}</div></section>`;
+}
+
+const TELAS = {
+  inicio() {
+    const h = hojeN(), l = doDia(), c = E.ciclo, dias = E.prova.data ? dn(E.prova.data) - h : null, v = vencidas(E, h).length, pts = pontos(E), n = numeros(E);
+    sel = Math.min(sel, Math.max(0, l.length - 1));
+    const s = E.sessao;
+    return menu('inicio') + `<main>${cab(data(h, { weekday: 'long' }).replace('-feira', '').replace(/^./, (x) => x.toUpperCase()) + ' · volta ' + c.volta + ' do ciclo', longa(h), '<button class="b" data-a="registrar">Registrar estudo</button>')}
+<div class="cols" style="--cols:minmax(0,1.12fr) minmax(0,1fr)"><div class="col">
+${s ? `<button class="c r" data-a="retomar" style="min-height:72px">${dot(cor(s.m))}<span class="g"><b>Sessão aberta: ${esc(s.t)}</b><br><span class="s" id="mini"></span></span>${SETA}</button>` : ''}
+<button class="c" data-a="ir" data-t="ciclo"><p class="s">Feito nesta volta</p><div class="x" style="align-items:flex-end"><span><span class="n">${c.feitas}</span><span class="de">de ${c.ordem.length}</span></span>${dias == null ? '' : `<span style="text-align:right"><span class="m j">${dias > 0 ? pl(dias, 'dia', 'dias') : dias === 0 ? 'É hoje' : 'Já passou'}</span><br><span class="s">${dias > 0 ? 'até o ' : ''}${esc(E.prova.nome)}${dias > 0 ? ' de ' + curta(dn(E.prova.data)) : ''}</span></span>`}</div><div class="fila">${c.ordem.map((id, i) => `<span><i${i < c.feitas ? ' class="on"' : ''}></i>${dot(cor(id))}</span>`).join('')}</div></button>
+<section>${tit('Próximas sessões', '1 h cada')}<div class="c l">${l.map((x, i) => `<button class="r${i === sel ? ' sel' : ''}" style="min-height:76px" data-a="sel" data-i="${i}" aria-pressed="${i === sel}">${dot(x.rev ? null : x.m.cor)}<span class="g"><b>${x.rev ? 'Revisões vencidas' : esc(x.m.nome)}</b><br><span class="s">${esc(x.rev ? x.rev.map((r) => r.assunto).slice(0, 3).join(', ') : x.agora.t)}</span></span><span class="m mu">${i + 1}</span></button>`).join('')}</div></section>
+<div class="c l fim"><button class="r" data-a="revisoes"><span class="mu">${ic('revisao')}</span><span class="g">Revisões vencidas</span><span class="m">${v}</span>${SETA}</button><button class="r" data-a="ir" data-t="ciclo"><span class="mu">${ic('ciclo')}</span><span class="g">Aulas na fila</span><span class="m">${n.total - n.aulas}</span>${SETA}</button></div>
+</div><div class="col">${previa(l[sel])}
+<section>${tit('Pontos a ganhar', num(soma(pts, (p) => p.g)) + ' / ' + num(soma(pts, (p) => p.m.peso)))}<button class="c col" data-a="ir" data-t="numeros" style="width:100%;gap:18px">${pts.slice(0, 3).map((p, i) => `<span style="display:flex;flex-direction:column;gap:8px"><span class="x"><span style="display:flex;align-items:center;gap:10px">${dot(p.m.cor)}${esc(p.m.nome)}</span><span class="m">${p.g} <span class="mu">/ ${p.m.peso}</span></span></span><span class="t"><i${i ? '' : ' class="v1"'} style="width:${p.falta / p.m.peso * 100}%"></i></span></span>`).join('')}</button></section></div></div></main>`;
+  },
+
+  /* ---------- ciclo ---------- */
+  ciclo() {
+    const L = sessoes(E), c = E.ciclo, n = L.length;
+    if (roda == null || roda >= n || L[roda]?.feita) roda = c.feitas;
+    const s = L[roda], lado = Math.min(16.5, 220 / Math.max(1, n)), dias = E.prova.data ? dn(E.prova.data) - hojeN() : 0;
+    return menu('ciclo') + `<main>${cab(dias > 0 && n ? `Cerca de ${num(Math.round(dias * E.porDia * 6 / 7 / n))} voltas até ${curta(dn(E.prova.data))}, com ${E.porDia} sessões por dia` : 'Cada matéria continua de onde parou', 'Ciclo de estudos')}
+<div class="cols" style="--cols:minmax(0,1.3fr) minmax(0,1fr)"><section class="c col" aria-label="Volta do ciclo" style="align-items:center"><div class="roda"><div class="aro"></div><div class="meio"><span class="s">Volta ${c.volta}</span><span style="white-space:nowrap"><span class="n">${c.feitas}</span><span class="de">de ${n}</span></span><span class="s">sessões de 1 h</span></div>
+${L.map((x, i) => { const a = i / n * 2 * Math.PI - Math.PI / 2; return `<button data-a="roda" data-i="${i}" ${x.feita ? 'disabled' : ''} aria-pressed="${i === roda}" aria-label="Sessão ${i + 1}, ${esc(x.m.nome)}${x.feita ? ', feita' : ''}" class="${x.feita ? 'feito' : i < c.feitas + E.porDia ? 'hoje' : ''}" style="left:${50 + 38.5 * Math.cos(a)}%;top:${50 + 38.5 * Math.sin(a)}%;width:${lado}%;font-size:clamp(10px,${(lado * .15).toFixed(2)}cqw,14px)">${dot(x.m.cor)}${esc(x.m.curto)}</button>`; }).join('')}</div><p class="s">Se um dia falhar, o ciclo espera. Nenhuma aula é pulada.</p></section>
+<div class="col">${s ? `<section class="c col enche" aria-label="Prévia da sessão" style="justify-content:space-between"><div><p class="m mu">Sessão ${s.i + 1} da volta${s.i === c.feitas ? ', a próxima' : ''}</p><h2 style="margin-top:6px;font-size:20px;display:flex;align-items:center;gap:10px">${dot(s.m.cor)}${esc(s.m.nome)}</h2><p style="margin-top:8px">${esc(s.agora.t)}</p><p class="s" style="margin-top:2px">Depois vem ${esc(s.depois.t)}.</p></div><div class="bts"><button class="b p g" data-a="comecarRoda">Começar</button>${s.i < n - 1 ? '<button class="b" data-a="trocar">Trocar com a próxima</button>' : ''}</div></section>` : ''}
+<section>${tit('Sessões por volta', 'peso em 2021')}<div class="c l">${E.materias.map((m) => `<div class="r" style="min-height:54px;gap:10px;padding:0 12px 0 0"><button class="r" data-a="fila" data-id="${m.id}" style="flex:1;border:0;gap:10px;min-height:54px;padding-right:0" aria-label="Aulas de ${esc(m.nome)}">${dot(m.cor)}<span class="g" style="font-size:14px;line-height:18px">${esc(m.nome)}<br><span class="s mu">${m.peso ? m.peso + ' pontos' : 'metade da nota'}${m.fila.length ? ', ' + pl(pendentes(m).length, 'aula na fila', 'aulas na fila') : ''}</span></span></button><button class="q" data-a="volta" data-id="${m.id}" data-d="-1" aria-label="Menos ${esc(m.nome)}">−</button><b style="width:20px;text-align:center">${m.volta}</b><button class="q" data-a="volta" data-id="${m.id}" data-d="1" aria-label="Mais ${esc(m.nome)}">+</button></div>`).join('')}</div></section></div></div></main>`;
+  },
+
+  /* ---------- números ---------- */
+  numeros() {
+    const pts = pontos(E), n = numeros(E), max = Math.max(...pts.map((p) => p.m.peso)), f = E.cartoes;
+    if (!pts.some((p) => p.m.id === matSel)) matSel = pts[0].m.id;
+    const p = pts.find((x) => x.m.id === matSel), [frase, bt] = conselho(p, max);
+    const kp = (v, t) => `<div><b style="font-size:26px;line-height:32px;letter-spacing:-.4px;white-space:nowrap">${v}</b><p class="s">${t}</p></div>`;
+    return menu('numeros') + `<main>${cab('Peso da prova de 2021 e o seu acerto', 'Pontos a ganhar')}
+<div class="cols" style="--cols:minmax(0,1.25fr) minmax(0,1fr)"><section class="c l" aria-label="Matérias" style="display:flex;flex-direction:column">${pts.map((x) => { const on = x === p; return `<button class="r${on ? ' sel' : ''}" data-a="mat" data-id="${x.m.id}" aria-pressed="${on}" style="flex:1;min-height:68px;padding:0 20px">${dot(x.m.cor)}<span class="g" style="display:flex;flex-direction:column;gap:10px"><span class="x"><b>${esc(x.m.nome)}</b><span class="m">${x.g} <span class="mu">/ ${x.m.peso}</span></span></span><span class="t" style="width:${x.m.peso / max * 100}%"><i${on ? ' class="v1"' : ''} style="width:${x.falta / x.m.peso * 100}%"></i></span></span></button>`; }).join('')}</section>
+<section class="c col" style="justify-content:space-between;padding:24px"><div><p class="s" style="display:flex;align-items:center;gap:8px">${dot(p.m.cor)}${esc(p.m.nome)}</p><div style="margin-top:8px"><span class="n gg">${p.g}</span><span class="de">de ${p.m.peso} pontos</span></div></div><p style="font-size:17px;line-height:25px">${frase}</p><button class="b p xl" data-a="conselho" data-k="${bt[1]}" data-id="${p.m.id}">${bt[0]}</button></section></div>
+<div class="cols" style="--cols:minmax(0,1.6fr) minmax(0,1fr);flex:none"><section>${tit('Estudo', 'toque para ver os registros')}<button class="c quatro" data-a="historico" style="width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px">${kp(n.q ? Math.round(n.a / n.q * 100) + '%' : '–', 'de acerto em ' + pl(n.q, 'questão', 'questões'))}${kp(num(n.min / 60, 1) + ' h', 'em ' + pl(n.dias, 'dia', 'dias') + ' de estudo')}${kp(n.aulas + ' / ' + n.total, 'aulas feitas')}${kp(n.disc, 'discursivas')}</button></section>
+<section>${tit('App Flashcards', f ? curta(dn(f.data)) : '')}<div class="c" style="display:grid;grid-template-columns:repeat(${f ? 3 : 1},minmax(0,1fr));gap:16px;min-height:92px">${f ? kp(Math.round((1 - f.erros / Math.max(1, f.respostas)) * 100) + '%', 'de acerto') + kp(f.respostas, 'respostas') + kp(f.vistos, 'cartões vistos') : '<p class="s">As estatísticas aparecem aqui quando o app Flashcards passar a enviá-las.</p>'}</div></section></div></main>`;
+  },
+
+  /* ---------- sessão com Pomodoro ---------- */
+  sessao() {
+    const s = E.sessao, M = MODOS[s.modo];
+    return `<main class="larga"><div class="cols" style="--cols:392px minmax(0,1fr)"><section class="col" aria-label="Pomodoro" style="gap:16px"><div>${voltar('Início')}<h1>${esc(s.t)}</h1><p class="s" style="display:flex;align-items:center;gap:8px;margin-top:4px">${dot(cor(s.m))}${s.m === 'rev' ? 'Fora do ciclo' : esc(nome(s.m))}${s.ciclo ? ', sessão ' + (E.ciclo.feitas + 1) + ' da volta' : ''}</p></div>
+<div class="c col enche" style="justify-content:space-between;padding:24px"><div class="seg" role="group" aria-label="Duração do Pomodoro">${MODOS.map((m, i) => `<button data-a="modo" data-i="${i}" aria-pressed="${i === s.modo}">${m.t}</button>`).join('')}</div>
+<div><div class="x"><b id="fase"></b><span style="display:flex;gap:4px" id="blocos">${Array.from({ length: M.n }, () => '<i style="width:32px;height:8px;border-radius:4px"></i>').join('')}</span></div><div class="tempo" role="timer" id="tempo"></div><span class="t"><i class="v1" id="feito"></i></span><p class="s" style="margin-top:12px" id="depois"></p></div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><button class="b p xl" data-a="ligar" id="ligar" style="grid-column:1/-1;font-size:17px"></button><button class="b" data-a="pular" id="pular" style="padding:0"></button><button class="b" data-a="terminar">Terminar</button></div></div></section>
+<div class="col" style="padding-top:8px"><section>${tit('Nesta sessão')}<div class="c l">${s.passos.map((p, i) => `<div class="r" style="padding:0 8px 0 0"><button class="r" data-a="passo" data-i="${i}" aria-pressed="${!!p.ok}" style="flex:1;border:0"><span class="ck${p.ok ? ' on' : ''}">${ic('ok', 14)}</span><span class="g">${esc(p.t)}</span></button>${p.b === 'pdf' ? `<button class="b" style="min-height:44px" data-a="pdf" data-k="${esc(s.m + '|' + s.top)}">Abrir PDF ao lado</button><button class="icb" id="trocaPdf" data-a="trocarPdf" data-k="${esc(s.m + '|' + s.top)}" aria-label="Trocar o PDF"${nat?.temPdf(s.m + '|' + s.top) ? '' : ' hidden'}>${ic('ciclo', 18)}</button>` : p.b === 'gran' ? '<button class="b" style="min-height:44px" data-a="gran">Abrir Gran</button>' : ''}</div>`).join('')}</div></section>
+<section class="col enche" style="gap:0">${tit(s.redacao ? 'Folha' : 'Pontos difíceis')}<div class="c l pauta"><canvas id="pauta" aria-label="Folha para escrever à mão"></canvas><p class="s" id="dica" hidden>Escreva com a S Pen. Fica guardado em ${esc(s.top)}.</p><div class="bts"><button class="b" data-a="desfazer">Desfazer</button><button class="b" data-a="limpar">Limpar</button></div></div></section></div></div></main>`;
+  },
+
+  /* ---------- registrar ---------- */
+  registrar() {
+    const r = R, rev = r.m === 'rev', M = rev ? null : materia(E, r.m);
+    return `<main class="larga meio"><div>${voltar(r.sessao ? 'Sessão' : 'Início')}${cab(rev ? 'Fora do ciclo' : esc(M.nome), r.sessao ? esc(E.sessao.t) : 'Registrar estudo')}</div>
+<div class="cols" style="--cols:minmax(0,1fr) minmax(0,1fr);gap:24px"><div class="col"><section class="c"><p class="s">Acerto neste bloco</p><div class="x" style="align-items:flex-end"><span class="n gg" id="pct"></span><span class="m mu" style="padding-bottom:14px">meta ${E.meta}%</span></div><span class="t alta" style="margin-top:8px"><i class="v1" id="pctb"></i></span></section>
+${r.sessao ? '' : `<section>${tit('Matéria')}<div class="chips">${[...E.materias.map((m) => [m.id, m.nome]), ['rev', 'Revisão']].map(([id, t]) => `<button class="chip" data-a="regMat" data-id="${id}" aria-pressed="${r.m === id}">${esc(t)}</button>`).join('')}</div></section>`}
+<section id="datas">${datas()}</section></div>
+<div class="col"><section>${tit('Números da sessão')}<div class="c l">${linhaDia()}${passo('Minutos', 'min', r.min)}${passo('Questões', 'q', r.q)}${passo('Acertos', 'a', r.a)}<button class="r" data-a="escolherPrint"><span class="j">${ic('foto')}</span><span class="g">Ler questões de um print</span>${SETA}</button></div></section>
+${escolhas()}
+<div class="fim col" style="gap:12px">${r.sessao && E.sessao.ciclo ? `<p class="s" style="margin:0 4px">Ao salvar, o ciclo passa para ${esc(proximaDepois())}.</p>` : ''}<div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px"><button class="b xl" data-a="descartar">Descartar</button><button class="b p xl" data-a="salvar">Salvar</button></div></div></div></div></main>`;
+  },
+
+  /* ---------- registrar por print ---------- */
+  print() {
+    const r = R;
+    return `<main class="larga meio"><div>${voltar(P.volta ? 'Registrar' : 'Início')}${cab('Leitura feita no próprio tablet', P.lido.q == null && P.lido.a == null ? 'Não achei os números' : 'Confira o que o hub leu')}</div>
+<div class="cols" style="--cols:392px minmax(0,1fr);gap:24px"><section>${tit('Print recebido', 'sem internet')}<div class="c" style="background:var(--alto);display:flex;padding:16px"><div class="foto"><img alt="Print recebido" src="${P.img}">${P.lido.marcas.map((m) => `<i style="left:${m.x / P.w * 100 - .8}%;top:${m.y / P.h * 100 - .5}%;width:${m.w / P.w * 100 + 1.6}%;height:${m.h / P.h * 100 + 1}%"></i>`).join('')}</div></div></section>
+<div class="col"><section>${tit(P.lido.q == null && P.lido.a == null ? 'Preencha pelos botões' : 'O que foi lido')}<div class="c l">${P.volta ? '' : linhaDia()}${passo('Questões', 'q', r.q)}${passo('Acertos', 'a', r.a)}${passo('Minutos', 'min', r.min)}</div></section>
+${P.volta ? '' : `<section>${tit('Matéria')}<div class="chips">${E.materias.filter((m) => m.peso).map((m) => `<button class="chip" data-a="regMat" data-id="${m.id}" aria-pressed="${r.m === m.id}">${esc(m.nome)}</button>`).join('')}</div></section>${escolhas(true)}`}
+<p class="s fim" style="margin-inline:4px"><span id="pct"></span> de acerto, e a meta é ${E.meta}%. Nada é salvo antes do seu ok.</p>
+<div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px"><button class="b xl" data-a="${P.volta ? 'escolherPrint' : 'voltar'}">${P.volta ? 'Outro print' : 'Descartar'}</button><button class="b p xl" data-a="${P.volta ? 'usarPrint' : 'salvar'}">${P.volta ? 'Usar estes números' : 'Salvar no registro'}</button></div></div></div></main>`;
+  },
+};
+
+function conselho(p, max) {
+  const m = p.m, vistas = m.fila.filter((a) => a.ok).length, a = p.rq ? Math.round(p.ra / p.rq * 100) : 0, topo = m.peso === max ? ' É a matéria de maior peso.' : '';
+  if (!m.volta) return [(p.rq ? `${a}% de acerto em ${pl(p.rq, 'questão', 'questões')}. ` : '') + 'Ainda está fora do ciclo.' + topo, ['Pôr no ciclo', 'por']];
+  if (!p.rq && vistas) return [`Você já fez ${pl(vistas, 'aula', 'aulas')} e nenhuma questão.` + topo, ['Fazer 15 questões', 'questoes']];
+  if (!p.rq) return [`Você ainda não começou. No ciclo, entra ${pl(m.volta, 'vez', 'vezes')} por volta.` + topo, ['Ver no ciclo', 'ciclo']];
+  return [`${a}% de acerto em ${pl(p.rq, 'questão', 'questões')}, ${a < E.meta ? 'abaixo' : 'dentro'} da meta de ${E.meta}%.` + topo, a < E.meta ? ['Fazer 15 questões', 'questoes'] : ['Continuar de onde parou', 'ciclo']];
+}
+
+/* ---------- registrar: peças que mudam com a matéria ---------- */
+function novoR(m, extra = {}) { return { m, dia: hojeN(), min: 0, q: 0, a: 0, aulas: [], revs: [], top: '', ...extra }; }
+const topicos = (m) => [...new Set([...m.fila.filter((a) => a.ok).map((a) => a.top).reverse(), ...pendentes(m).slice(0, 1).map((a) => a.top), ...E.revisoes.filter((r) => r.m === m.id).map((r) => r.assunto)])].slice(0, 6);
+function escolhas(soTopico) {
+  if (R.m === 'rev') {
+    const v = vencidas(E, R.dia);
+    return v.length ? `<section>${tit('Assuntos que você revisou')}<div class="chips">${v.map((r) => `<button class="chip" data-a="rev" data-id="${esc(r.id)}" aria-pressed="${R.revs.includes(r.id)}">${esc(r.assunto)}</button>`).join('')}</div></section>` : '';
+  }
+  const m = materia(E, R.m), f = pendentes(m).slice(0, 3);
+  if (!soTopico && f.length) return `<section>${tit('Aulas que você terminou')}<div class="chips">${f.map((a) => `<button class="chip" data-a="aula" data-i="${m.fila.indexOf(a)}" aria-pressed="${R.aulas.includes(m.fila.indexOf(a))}">${esc(a.t.replace(/ de \d+$/, ''))}</button>`).join('')}</div></section>`;
+  const t = topicos(m);
+  return t.length && !m.rodizio ? `<section>${tit('Assunto')}<div class="chips">${t.map((x) => `<button class="chip" data-a="top" data-t="${esc(x)}" aria-pressed="${R.top === x}">${esc(x)}</button>`).join('')}</div></section>` : '';
+}
+/** Assunto que entra na fila de revisões: a aula marcada, o escolhido ou o da sessão. */
+function assunto() {
+  if (R.m === 'rev') return '';
+  const m = materia(E, R.m);
+  if (m.rodizio) return '';
+  if (R.aulas.length) return m.fila[R.aulas[R.aulas.length - 1]].top;
+  return R.top || (R.sessao && R.q ? E.sessao.top : '');
+}
+function datas() {
+  const a = assunto();
+  if (!a) return '';
+  const ja = E.revisoes.find((r) => r.m === R.m && r.assunto === a), l = ja ? (ja.prox ? [[dn(ja.prox), 'próxima']] : []) : PRAZOS.map((p) => [R.dia + p, p + ' dias']);
+  return tit('Próximas revisões de ' + esc(a)) + `<div class="c l">${l.length ? l.map(([d, t]) => `<div class="r"><span class="g">${longa(d)}</span><span class="m mu">${t}</span></div>`).join('') : '<p class="vazio">Revisões completas.</p>'}</div>`;
+}
+function proximaDepois() { const l = sessoes(E).filter((s) => !s.feita)[1]; return l ? l.m.nome : 'a volta ' + (E.ciclo.volta + 1); }
+function pct() {
+  if (!R || !$('pct')) return;
+  const p = R.q ? Math.round(R.a / R.q * 100) : null;
+  $('pct').textContent = p == null ? '–' : p + '%';
+  if ($('pctb')) $('pctb').style.width = (p || 0) + '%';
+}
+
+/* ---------- relógio ---------- */
+function bate() {
+  const s = E.sessao, t = Date.now();
+  if (s && andar(s, t)) { salva(); nat?.telaLigada(s.on); }
+  if (T === 'sessao' && s) {
+    const f = falta(s, t), seg = Math.ceil(f / 1000), M = MODOS[s.modo], tam = tamanho(s), p = (x) => String(x).padStart(2, '0');
+    $('tempo').textContent = p(Math.floor(seg / 60)) + ':' + p(seg % 60);
+    $('fase').textContent = s.pausa ? 'Pausa' : 'Foco ' + (s.k + 1) + ' de ' + M.n;
+    $('feito').style.width = (1 - f / tam) * 100 + '%';
+    $('depois').textContent = s.pausa ? 'Levante e beba água. A pausa não entra nas horas.' : 'Depois, ' + M.pausa + ' min de pausa. O tablet avisa com som.';
+    $('ligar').textContent = s.on ? 'Pausar' : f < tam || s.pausa ? 'Continuar' : 'Começar';
+    $('pular').textContent = s.pausa ? 'Pular a pausa' : 'Ir para a pausa';
+    [...$('blocos').children].forEach((b, i) => { b.style.background = i < s.k || (i === s.k && (s.on || s.pausa || f < tam)) ? 'var(--jade)' : 'var(--trilha)'; });
+  }
+  if ($('mini') && s) { const f = Math.ceil(falta(s, t) / 60000); $('mini').textContent = s.on ? (s.pausa ? 'Pausa' : 'Foco') + ', faltam ' + f + ' min' : 'Parada, ' + pl(Math.round(focado(s, t) / 60000), 'minuto contado', 'minutos contados'); }
+  clearTimeout(relogio);
+  if (s?.on) relogio = setTimeout(bate, 250);
+}
+function alarma() { const s = E.sessao; nat?.alarmes(JSON.stringify(s ? alarmes(s, Date.now()) : [])); nat?.telaLigada(!!s?.on); }
+
+function iniciar(s) {
+  if (E.sessao) { mostra('sessao'); return avisa('Termine a sessão aberta antes de começar outra.'); }
+  E.sessao = { foco: 0, passos: [], ...s }; zerar(E.sessao, 0); salva(); mostra('sessao');
+}
+function comeca(s) {
+  if (!s) return;
+  if (E.sessao) return iniciar();
+  if (s.rev) return iniciar({ m: 'rev', t: 'Revisões vencidas', top: 'Revisões', passos: passos(s) });
+  if (s.i !== E.ciclo.feitas) { puxar(E, s.i); roda = null; sel = 0; }
+  iniciar({ m: s.id, ciclo: true, t: s.agora.t, top: s.agora.top, aula: !!s.agora.aula, redacao: !!s.agora.redacao, passos: passos(s) });
+}
+
+/* ---------- folha escrita à mão ---------- */
+let F = null;
+function abreFolha() {
+  const cv = $('pauta'), chave = E.sessao.m + '|' + E.sessao.top, f = F = { cv, chave, tr: [], caneta: false, mudou: false }, c = cv.getContext('2d');
+  const cor = () => getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
+  const risca = (t, i) => { const W = cv.clientWidth, a = t[i - 1], b = t[i]; c.lineWidth = 1 + 2.4 * b[2]; c.beginPath(); c.moveTo(a[0] * W, a[1] * W); c.lineTo(b[0] * W, b[1] * W); c.stroke(); };
+  f.pinta = () => {
+    const e = devicePixelRatio || 1; cv.width = cv.clientWidth * e; cv.height = cv.clientHeight * e; c.scale(e, e); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = cor();
+    for (const t of f.tr) for (let i = 1; i < t.length; i++) risca(t, i);
+    $('dica').hidden = !!f.tr.length;
+  };
+  f.ro = new ResizeObserver(f.pinta); f.ro.observe(cv);
+  let atual = null, apaga = false;
+  const pt = (e) => { const r = cv.getBoundingClientRect(); return [+((e.clientX - r.left) / r.width).toFixed(4), +((e.clientY - r.top) / r.width).toFixed(4), +(e.pressure || .4).toFixed(2)]; };
+  const borracha = (p) => { const n = f.tr.length; f.tr = f.tr.filter((t) => !t.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < .014)); if (f.tr.length !== n) { f.mudou = true; f.pinta(); } };
+  cv.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'pen') f.caneta = true;
+    if ((f.caneta && e.pointerType === 'touch') || atual || apaga) return; // com a caneta em uso, a mão apoiada não risca
+    cv.setPointerCapture(e.pointerId); $('dica').hidden = true;
+    apaga = e.pointerType === 'pen' && (e.buttons & 34) > 0; // botão da S Pen vira borracha
+    if (apaga) borracha(pt(e)); else { const p = pt(e); atual = { id: e.pointerId, t: [p, [p[0] + .0005, p[1], p[2]]] }; risca(atual.t, 1); }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (apaga) return borracha(pt(e));
+    if (!atual || e.pointerId !== atual.id) return;
+    for (const x of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const p = pt(x), u = atual.t[atual.t.length - 1]; if (Math.hypot(p[0] - u[0], p[1] - u[1]) > .0012) { atual.t.push(p); risca(atual.t, atual.t.length - 1); } }
+  });
+  const fim = (e) => { if (apaga) { apaga = false; guarda(); } else if (atual && e.pointerId === atual.id) { f.tr.push(atual.t); atual = null; f.mudou = true; guarda(); } };
+  cv.addEventListener('pointerup', fim); cv.addEventListener('pointercancel', fim);
+  let espera; const guarda = f.guarda = () => { clearTimeout(espera); espera = setTimeout(() => { if (f.mudou) { f.mudou = false; folhaGrava(chave, f.tr); } }, 400); };
+  folhaLe(chave).then((v) => { if (F === f && Array.isArray(v)) { f.tr = [...v, ...f.tr]; } if (F === f) f.pinta(); });
+}
+function soltaFolha() { if (!F) return; F.ro.disconnect(); if (F.mudou) { F.mudou = false; folhaGrava(F.chave, F.tr); } F = null; }
+
+/* ---------- folhas de detalhe ---------- */
+const FOLHAS = {
+  boasVindas: () => `<h2>Seu hub de estudos</h2><p>Se você tem o arquivo com as suas aulas e registros, importe agora. Também dá para começar vazio e importar depois, em Ajustes.</p><button class="b p xl" data-a="importar">Importar arquivo</button><button class="b xl" data-a="fecha">Começar vazio</button>`,
+  ajustes: () => `<div class="x"><h2>Ajustes</h2>${FECHA}</div><section>${tit('Aparência')}<div class="seg">${[['auto', 'Do tablet'], ['claro', 'Claro'], ['escuro', 'Escuro']].map(([k, t]) => `<button data-a="tema" data-k="${k}" aria-pressed="${E.tema === k}">${t}</button>`).join('')}</div></section>
+<section>${tit('Data da prova ou do simulado')}<div class="bts"><input id="aj-nome" aria-label="Nome" maxlength="30" value="${esc(E.prova.nome)}"><input id="aj-data" type="date" aria-label="Data" value="${esc(E.prova.data)}"></div></section>
+<section class="c l"><div class="r" style="min-height:64px"><span class="g">Sessões do ciclo por dia</span><button class="q" data-a="porDia" data-d="-1" aria-label="Menos">−</button><span class="v">${E.porDia}</span><button class="q" data-a="porDia" data-d="1" aria-label="Mais">+</button></div></section>
+<section>${tit('Backup')}<div class="c l"><button class="r" data-a="exportar" data-k="salvar"><span class="mu">${ic('baixa')}</span><span class="g">Salvar arquivo no tablet</span>${SETA}</button><button class="r" data-a="exportar" data-k="compartilhar"><span class="mu">${ic('sobe')}</span><span class="g">Enviar para o Drive ou outro app</span>${SETA}</button><button class="r" data-a="importar"><span class="mu">${ic('dia')}</span><span class="g">Importar arquivo</span>${SETA}</button></div><p class="s" style="margin:10px 4px 0">O arquivo leva aulas, registros, revisões e as folhas escritas à mão. Os PDFs não entram.</p></section>`,
+  revisoes: () => { const h = hojeN(), v = vencidas(E, h), d = E.revisoes.filter((r) => r.prox && dn(r.prox) > h).sort((a, b) => dn(a.prox) - dn(b.prox)).slice(0, 12); const li = (r, b) => `<div class="r">${dot(cor(r.m))}<span class="g"><b>${esc(r.assunto)}</b><br><span class="s">${esc(nome(r.m))}, ${r.feitas + 1}ª revisão, ${curta(dn(r.prox))}</span></span>${b}</div>`;
+    return `<div class="x"><h2>Revisões</h2>${FECHA}</div><section>${tit('Vencidas', v.length)}<div class="c l">${v.length ? v.map((r) => li(r, `<button class="b" data-a="revisei" data-id="${esc(r.id)}">Já revisei</button>`)).join('') : '<p class="vazio">Nada vencido hoje.</p>'}</div></section>${d.length ? `<section>${tit('Próximas')}<div class="c l">${d.map((r) => li(r, '')).join('')}</div></section>` : ''}`; },
+  historico: () => `<div class="x"><h2>Registros</h2>${FECHA}</div><div class="c l">${[...E.registros].map((r, i) => [r, i]).sort((a, b) => dn(b[0].data) - dn(a[0].data) || b[1] - a[1]).map(([r]) => `<div class="r" style="padding-right:4px">${dot(cor(r.m))}<span class="g"><b>${esc(nome(r.m))}</b> <span class="m mu">${curta(dn(r.data))}</span><br><span class="s">${[r.min ? r.min + ' min' : '', r.q ? `${r.a} de ${pl(r.q, 'questão', 'questões')}` : '', r.nota ? esc(r.nota.length > 140 ? r.nota.slice(0, 140).trim() + '…' : r.nota) : ''].filter(Boolean).join(', ') || 'Sem números'}</span></span><button class="icb" data-a="apagar" data-id="${esc(r.id)}" aria-label="Apagar registro">${ic('lixo')}</button></div>`).join('') || '<p class="vazio">Nenhum registro ainda.</p>'}</div>`,
+  fila: () => { const m = materia(E, folhaAberta[1]); return `<div class="x"><h2 style="display:flex;align-items:center;gap:10px">${dot(m.cor)}${esc(m.nome)}</h2>${FECHA}</div><section>${tit('Aulas, na ordem', m.fila.filter((a) => a.ok).length + ' / ' + m.fila.length)}<div class="c l">${m.fila.map((a, i) => `<button class="r" data-a="aulaOk" data-i="${i}" aria-pressed="${!!a.ok}"><span class="ck${a.ok ? ' on' : ''}">${ic('ok', 14)}</span><span class="g">${esc(a.t)}</span></button>`).join('') || '<p class="vazio">Nenhuma aula na fila.</p>'}</div></section><section>${tit('Acrescentar aulas, uma por linha')}<textarea id="novas" placeholder="Atos administrativos, aula 1 de 10"></textarea><button class="b p" data-a="novas" style="margin-top:8px;width:100%">Acrescentar no fim da fila</button></section>`; },
+  confirma: () => `<h2>${folhaAberta[1]}</h2><p>${folhaAberta[2]}</p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><button class="b xl" data-a="fecha">Cancelar</button><button class="b xl er" data-a="sim">${folhaAberta[3]}</button></div>`,
+};
+const FECHA = `<button class="icb" data-a="fecha" aria-label="Fechar">${ic('x')}</button>`;
+function abre(k, ...a) {
+  const mesma = folhaAberta?.[0] === k, y = mesma ? $('folha').firstChild?.scrollTop : 0;
+  folhaAberta = [k, ...a]; $('folha').hidden = false;
+  $('folha').innerHTML = `<div class="papel" role="dialog" aria-modal="true"${mesma ? ' style="animation:none"' : ''}>${FOLHAS[k]()}</div>`;
+  $('folha').firstChild.scrollTop = y;
+}
+function fecha() {
+  primeira = false;
+  if (folhaAberta?.[0] === 'ajustes') { E.prova = { nome: $('aj-nome').value.trim() || 'simulado', data: $('aj-data').value }; salva(); }
+  folhaAberta = null; $('folha').hidden = true; $('folha').innerHTML = ''; mostra();
+}
+let some;
+function avisa(t, desfaz) {
+  clearTimeout(some); $('aviso').hidden = false; $('aviso').textContent = t;
+  if (desfaz) { const b = document.createElement('button'); b.textContent = 'Desfazer'; b.onclick = () => { $('aviso').hidden = true; desfaz(); }; $('aviso').append(b); }
+  some = setTimeout(() => { $('aviso').hidden = true; }, desfaz ? 7000 : 3500);
+}
+/** Desfazer volta o estado inteiro de antes da ação. */
+function comVolta(texto, f) { const antes = JSON.stringify(E); f(); salva(); avisa(texto, () => { E = JSON.parse(antes); salva(); folhaAberta ? abre(...folhaAberta) : mostra(); }); }
+
+/* ---------- backup ---------- */
+async function exporta(como) {
+  const b = await banco, f = {};
+  if (F?.mudou) { F.mudou = false; await folhaGrava(F.chave, F.tr); }
+  if (b) { const ks = await folhas('readonly', (s) => s.getAllKeys()) || [], vs = await folhas('readonly', (s) => s.getAll()) || []; ks.forEach((k, i) => { f[k] = vs[i]; }); }
+  const txt = JSON.stringify({ hub: 'estudos', em: new Date().toISOString(), estado: { ...E, sessao: null }, folhas: f }), arq = `estudos-${iso(hojeN())}.json`;
+  if (nat) return nat[como](arq, txt);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = arq; a.click();
+}
+function importa(txt) {
+  let o; try { o = JSON.parse(txt); } catch { return avisa('Esse arquivo não é um backup do hub.'); }
+  const e = o?.hub === 'estudos' && validar(o.estado);
+  if (!e) return avisa('Esse arquivo não é um backup do hub.');
+  const entra = async () => {
+    e.sessao = null; e.tema = E.tema; E = e; primeira = false; sel = 0; roda = null; matSel = null; R = P = null;
+    if (!salva()) return;
+    soltaFolha();
+    await folhas('readwrite', (s) => { s.clear(); for (const [k, v] of Object.entries(o.folhas || {})) if (Array.isArray(v)) s.put(v, k); });
+    folhaAberta = null; $('folha').hidden = true; alarma(); mostra('inicio');
+    avisa(`Importado: ${pl(numeros(E).total, 'aula', 'aulas')} e ${pl(E.registros.length, 'registro', 'registros')}.`);
+  };
+  if (!E.registros.length && !E.materias.some((m) => m.fila.length)) return entra();
+  aoSim = entra; abre('confirma', 'Trocar os dados do hub?', `O arquivo tem ${pl(e.registros.length, 'registro', 'registros')}. Ele entra no lugar dos ${pl(E.registros.length, 'registro', 'registros')} e das folhas que estão aqui.`, 'Trocar');
+}
+let aoSim = null;
+
+/* ---------- ações ---------- */
+const DURO = { min: [0, 600, 5], q: [0, 200, 1], a: [0, 200, 1] };
+function muda(k, d) {
+  const [mi, ma, p] = DURO[k], v = R[k], passo = k === 'min' && T === 'print' ? 1 : p;
+  R[k] = Math.min(ma, Math.max(mi, d > 0 ? Math.floor(v / passo) * passo + passo : Math.ceil(v / passo) * passo - passo));
+  if (k === 'q') R.a = Math.min(R.a, R.q);
+  if (k === 'a') R.a = Math.min(R.a, R.q);
+  for (const x of ['min', 'q', 'a']) if ($('v-' + x)) $('v-' + x).textContent = R[x];
+  pct(); if ($('datas')) $('datas').innerHTML = datas();
+}
+const mostraR = () => { mostra(); pct(); };
+const troca = (l, x) => { const i = l.indexOf(x); if (i < 0) l.push(x); else l.splice(i, 1); };
+
+const A = {
+  ir: (d) => { roda = null; mostra(d.t); },
+  voltar: () => volta(),
+  sel: (d) => { sel = +d.i; mostra(); },
+  comecar: () => comeca(doDia()[sel]),
+  comecarRoda: () => comeca(sessoes(E)[roda]),
+  retomar: () => mostra('sessao'),
+  roda: (d) => { roda = +d.i; mostra(); },
+  trocar: () => { const o = E.ciclo.ordem; [o[roda], o[roda + 1]] = [o[roda + 1], o[roda]]; salva(); mostra(); },
+  volta: (d) => {
+    const m = materia(E, d.id), n = Math.min(8, Math.max(0, m.volta + +d.d));
+    if (E.sessao?.ciclo) return avisa('Termine a sessão aberta antes de mudar o ciclo.');
+    if (n === m.volta || (!n && soma(E.materias, (x) => x.volta) === m.volta)) return;
+    m.volta = n; refazerVolta(E); roda = null; salva(); mostra();
+  },
+  fila: (d) => abre('fila', d.id),
+  aulaOk: (d) => { const a = materia(E, folhaAberta[1]).fila[+d.i]; a.ok = !a.ok; salva(); abre(...folhaAberta); },
+  novas: () => { const m = materia(E, folhaAberta[1]), l = $('novas').value.split('\n').map((x) => x.trim().slice(0, 120)).filter(Boolean); if (!l.length) return; m.fila.push(...l.map((t) => ({ t, top: t.replace(/,?\s*aulas?\s.*$/i, '') || t }))); salva(); abre(...folhaAberta); avisa(pl(l.length, 'aula acrescentada', 'aulas acrescentadas') + '.'); },
+  mat: (d) => { matSel = d.id; mostra(); },
+  conselho: (d) => {
+    const m = materia(E, d.id);
+    if (d.k === 'por') { if (E.sessao?.ciclo) return avisa('Termine a sessão aberta antes de mudar o ciclo.'); m.volta = 1; refazerVolta(E); salva(); roda = E.ciclo.ordem.indexOf(m.id, E.ciclo.feitas); return mostra('ciclo'); }
+    if (d.k === 'ciclo') { const i = E.ciclo.ordem.indexOf(m.id, E.ciclo.feitas); roda = i < 0 ? null : i; return mostra('ciclo'); }
+    const ok = m.fila.filter((a) => a.ok), top = ok.length ? ok[ok.length - 1].top : m.nome;
+    iniciar({ m: m.id, t: 'Questões de ' + top, top, passos: [{ t: '15 questões, banca da prova', b: 'gran' }, { t: 'Reler a regra de cada erro' }] });
+  },
+  historico: () => abre('historico'),
+  apagar: (d) => { comVolta('Registro apagado.', () => { E.registros = E.registros.filter((r) => r.id !== d.id); }); abre('historico'); },
+  revisoes: () => abre('revisoes'),
+  revisei: (d) => { comVolta('Revisão feita.', () => revisou(E.revisoes.find((r) => r.id === d.id), hojeN())); abre('revisoes'); },
+  // sessão
+  modo: (d) => { const s = E.sessao; if (+d.i === s.modo) return; s.foco = focado(s, Date.now()); zerar(s, +d.i); salva(); alarma(); mostra(); },
+  ligar: () => { ligar(E.sessao, Date.now()); salva(); alarma(); bate(); },
+  pular: () => { virar(E.sessao, Date.now()); salva(); alarma(); bate(); },
+  passo: (d) => { const p = E.sessao.passos[+d.i]; p.ok = !p.ok; salva(); nat?.toque(); const b = document.querySelector(`[data-a=passo][data-i="${d.i}"]`); b.setAttribute('aria-pressed', p.ok); b.firstElementChild.classList.toggle('on', p.ok); },
+  terminar: () => {
+    const s = E.sessao; if (s.on) ligar(s, Date.now()); salva(); alarma();
+    const m = materia(E, s.m), i = s.aula ? m.fila.findIndex((a) => !a.ok && a.t === s.t) : -1;
+    R = novoR(s.m, { sessao: true, q: s.q || 0, a: s.a || 0, min: Math.round(focado(s, Date.now()) / 60000), aulas: i < 0 ? [] : [i], top: s.aula || s.redacao ? '' : s.top, revs: s.m === 'rev' ? vencidas(E, hojeN()).filter((r, k) => s.passos[k]?.ok).map((r) => r.id) : [] });
+    if (!m?.fila.some((a) => a.top === R.top)) R.top = '';
+    mostra('registrar'); pct();
+  },
+  desfazer: () => { if (!F?.tr.length) return; F.tr.pop(); F.mudou = true; F.pinta(); F.guarda(); },
+  limpar: () => { if (!F?.tr.length) return; const f = F, antes = f.tr; f.tr = []; f.mudou = true; f.pinta(); f.guarda(); avisa('Folha limpa.', () => { if (F === f) { f.tr = [...antes, ...f.tr]; f.mudou = true; f.pinta(); f.guarda(); } else folhaGrava(f.chave, antes); }); },
+  pdf: (d) => (nat ? nat.abrirPdf(d.k) : avisa('O PDF abre no app instalado.')),
+  trocarPdf: (d) => nat?.trocarPdf(d.k),
+  gran: () => (nat ? nat.abrirGran() : avisa('O Gran abre no app instalado.')),
+  // registrar
+  registrar: () => { if (E.sessao) { mostra('sessao'); return avisa('Há uma sessão aberta. Toque em Terminar para registrar.'); } R = novoR(doDia()[0]?.id || E.materias[0].id); mostra('registrar'); pct(); },
+  regMat: (d) => { R.m = d.id; R.aulas = []; R.revs = []; R.top = ''; mostraR(); },
+  aula: (d) => { troca(R.aulas, +d.i); R.aulas.sort((a, b) => a - b); mostraR(); },
+  rev: (d) => { troca(R.revs, d.id); mostraR(); },
+  top: (d) => { R.top = R.top === d.t ? '' : d.t; mostraR(); },
+  dia: (d) => { R.dia = Math.min(hojeN(), R.dia + +d.d); mostraR(); },
+  muda: () => {},
+  salvar: () => {
+    if (!R.min && !R.q && !R.aulas.length && !R.revs.length) return avisa('Informe os minutos, as questões ou a aula que terminou.');
+    const s = R.sessao ? E.sessao : null, m = materia(E, R.m), a = assunto(), r = R;
+    comVolta('Estudo registrado.', () => {
+      const aulas = r.aulas.map((i) => m.fila[i].t);
+      E.registros.push({ id: Date.now().toString(36), data: iso(r.dia), m: r.m, min: r.min, q: r.q, a: r.a, top: a, nota: r.m === 'rev' ? r.revs.map((x) => E.revisoes.find((y) => y.id === x)?.assunto).join(', ') : aulas.join(', ') || a || (s ? s.t : ''), ...(s?.redacao && /discursiva/i.test(s.t) ? { discursiva: true } : {}) });
+      r.aulas.forEach((i) => { m.fila[i].ok = true; });
+      if (a) agendar(E, r.m, a, r.dia);
+      r.revs.forEach((x) => revisou(E.revisoes.find((y) => y.id === x), r.dia));
+      if (s) { if (s.redacao && m.rodizio) m.vez++; if (s.ciclo) { E.ciclo.feitas++; fecharVolta(E); } E.sessao = null; }
+      R = P = null; sel = 0; roda = null;
+    });
+    alarma(); nat?.toque(); mostra('inicio');
+  },
+  descartar: () => {
+    if (!R.sessao) { R = null; return mostra('inicio'); }
+    aoSim = () => { E.sessao = null; R = null; salva(); alarma(); fechaSo(); mostra('inicio'); };
+    abre('confirma', 'Descartar a sessão?', `O tempo contado, ${pl(R.min, 'minuto', 'minutos')}, não será registrado. A folha escrita continua guardada, e o ciclo não avança.`, 'Descartar');
+  },
+  // print
+  escolherPrint: () => { if (nat) return nat.escolherPrint(); avisa('A leitura do print funciona no app instalado.'); },
+  usarPrint: () => { P = null; mostra('registrar'); pct(); },
+  // ajustes
+  ajustes: () => abre('ajustes'),
+  tema: (d) => { guardaAjuste(); E.tema = d.k; salva(); tema(); abre('ajustes'); },
+  porDia: (d) => { guardaAjuste(); E.porDia = Math.min(8, Math.max(1, E.porDia + +d.d)); salva(); abre('ajustes'); },
+  exportar: (d) => { guardaAjuste(); exporta(d.k); },
+  importar: () => { if (folhaAberta?.[0] === 'ajustes') guardaAjuste(); $('arquivo').value = ''; $('arquivo').click(); },
+  fecha: () => fecha(),
+  sim: () => { const f = aoSim; aoSim = null; f?.(); },
+};
+const fechaSo = () => { folhaAberta = null; $('folha').hidden = true; $('folha').innerHTML = ''; };
+const guardaAjuste = () => { E.prova = { nome: $('aj-nome').value.trim() || 'simulado', data: $('aj-data').value }; salva(); };
+
+function volta() {
+  if (folhaAberta) { fecha(); return true; }
+  if (T === 'print' && P?.volta) { R = P.volta; P = null; mostra('registrar'); pct(); return true; }
+  if (T === 'registrar' && R?.sessao) { Object.assign(E.sessao, { q: R.q, a: R.a }); salva(); R = null; mostra('sessao'); return true; } // os números digitados esperam na sessão
+  if (T !== 'inicio') { R = P = null; mostra('inicio'); return true; }
+  return false;
+}
+
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a]?.(b.dataset); else if (e.target.id === 'folha' && !primeira) fecha(); });
+/* mais e menos: segurar repete */
+let rep;
+const para = () => { clearTimeout(rep); rep = 0; };
+document.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-seg]'); if (!b) return; const f = () => muda(b.dataset.k, +b.dataset.d); let n = 0; const vai = () => { f(); rep = setTimeout(vai, ++n > 12 ? 45 : 110); }; f(); rep = setTimeout(vai, 420); });
+for (const x of ['pointerup', 'pointercancel', 'pointerleave', 'blur']) addEventListener(x, para, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') volta(); const b = e.target.closest?.('[data-seg]'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); muda(b.dataset.k, +b.dataset.d); } });
+$('arquivo').onchange = async () => { const f = $('arquivo').files[0]; if (f) importa(await f.text()); };
+
+/* ---------- aparência ---------- */
+const escuro = matchMedia('(prefers-color-scheme:dark)');
+function tema() { const d = E.tema === 'escuro' || (E.tema === 'auto' && (nat ? nat.noite() : escuro.matches)); document.documentElement.classList.toggle('escuro', d); nat?.tema(d); F?.pinta(); }
+escuro.addEventListener('change', tema);
+
+/* ---------- o que chega do Android ---------- */
+window.nativo = {
+  voltar: volta,
+  tema: () => tema(),
+  pdf: () => { if (T === 'sessao') { const b = $('trocaPdf'); if (b) b.hidden = false; } },
+  salvou: () => avisa('Backup salvo.'),
+  arquivo: importa,
+  /** Print lido: imagem reduzida e linhas de texto com posição. */
+  print(o) {
+    if (o.erro) return avisa(o.erro);
+    if (E.sessao && T !== 'registrar' && T !== 'print') { if (folhaAberta) fechaSo(); A.terminar(); } // print no meio da sessão entra no registro dela
+    const lido = lerPrint(o.linhas), volta = T === 'registrar' || (T === 'print' && P?.volta) ? (P?.volta || R) : null;
+    if (folhaAberta) fechaSo();
+    P = { img: o.img, w: o.w, h: o.h, lido, volta };
+    const min = lido.min ?? (volta ? volta.min : 0);
+    if (volta) R = { ...volta, q: lido.q ?? volta.q, a: lido.a ?? volta.a, min: volta.min || min };
+    else {
+      const t = lido.texto, m = E.materias.find((x) => x.peso && t.includes(semAcento(x.nome))) || E.materias.find((x) => x.peso && topicos(x).some((y) => y.length > 4 && t.includes(semAcento(y)))) || E.materias.find((x) => x.peso);
+      R = novoR(m.id, { q: lido.q ?? 0, a: lido.a ?? 0, min, top: topicos(m).find((y) => y.length > 4 && t.includes(semAcento(y))) || '' });
+    }
+    R.a = Math.min(R.a, R.q);
+    mostra('print'); pct();
+  },
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (F?.mudou) { F.mudou = false; folhaGrava(F.chave, F.tr); } } else if (['inicio', 'ciclo', 'numeros'].includes(T) && !folhaAberta) mostra(); else bate(); });
+
+tema(); andar(E.sessao || { on: false }, Date.now()); mostra('inicio');
+if (primeira) abre('boasVindas');

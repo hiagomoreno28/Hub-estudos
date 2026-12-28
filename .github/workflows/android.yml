@@ -1,0 +1,51 @@
+# Monta o APK sem assinatura, testa no emulador e guarda o resultado como artefato.
+name: Android
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Regras
+        run: node testes/regras.js
+      - name: Montar
+        run: |
+          ./gradlew --console=plain assembleRelease
+          mkdir -p testes/saida
+          cp app/build/outputs/apk/release/app-release-unsigned.apk testes/saida/estudos-sem-assinatura.apk
+          BT=$(ls -d $ANDROID_HOME/build-tools/3[4-9]* | grep -v rc | sort -V | tail -1)
+          cp $BT/lib/apksigner.jar testes/saida/
+          $BT/aapt2 dump badging testes/saida/estudos-sem-assinatura.apk | grep -E "^package|permission|native-code"
+          $BT/zipalign -c -P 16 -v 4 testes/saida/estudos-sem-assinatura.apk | tail -1
+      - name: Testar no emulador
+        run: |
+          set -o pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SM=$ANDROID_HOME/cmdline-tools/latest/bin IMG="system-images;android-35;google_apis;x86_64"
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
+          export PATH=$PATH:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator
+          yes | $SM/sdkmanager "$IMG" emulator platform-tools > /dev/null || true
+          echo no | $SM/avdmanager create avd -n t -k "$IMG" -d pixel_tablet
+          cd testes/saida
+          keytool -genkeypair -keystore t.jks -storepass android -keypass android -alias t -keyalg RSA -dname CN=teste 2>/dev/null
+          java -jar apksigner.jar sign --ks t.jks --ks-pass pass:android --out teste.apk estudos-sem-assinatura.apk
+          node ../exemplo.js > exemplo.json
+          emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 3072 > emulador.log 2>&1 &
+          timeout 240 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || { tail -40 emulador.log; exit 1; }
+          sleep 10; python3 ../emulador.py 2>&1 | tee teste.log || { adb logcat -d -b crash | tail -60; exit 1; }
+      - name: Tirar o que não precisa guardar
+        if: always()
+        run: rm -f testes/saida/t.jks testes/saida/teste.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: estudos, path: testes/saida, retention-days: 30 }
