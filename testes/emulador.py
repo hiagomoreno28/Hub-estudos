@@ -75,6 +75,8 @@ adb('shell', 'am', 'force-stop', PK); abre(); acha('Atos, aula 3 de 3'); foto('1
 adb('shell', 'cmd', 'uimode', 'night', 'yes'); time.sleep(3); foto('16-escuro')
 toca('^Administração Pública Atos'); toca('Abrir PDF'); time.sleep(2); foto('17-escolher-pdf'); confere('seletor de PDF', 'documentsui' in adb('shell', 'dumpsys activity activities | grep -i topResumedActivity')); volta()
 toca('^Ciclo'); volta(); acha('Feito nesta volta'); volta(); time.sleep(1); confere('voltar sai do app', PK not in adb('shell', 'dumpsys activity activities | grep -i topResumedActivity'))
-log = adb('logcat', '-d'); erros = [l for l in log.splitlines() if 'CONSOLE' in l and 'Uncaught' in l or PK in l and re.search(r'AndroidRuntime|DEBUG +:|ANR in', l)]  # só do app: o uiautomator às vezes cai sozinho ao fechar; print('\n'.join(erros[:10])); confere('sem erros no registro do Android', not erros)
+# só do app: o uiautomator às vezes cai sozinho ao fechar
+log = adb('logcat', '-d'); erros = [l for l in log.splitlines() if 'CONSOLE' in l and 'Uncaught' in l or PK in l and re.search(r'AndroidRuntime|DEBUG +:|ANR in', l)]
+print('\n'.join(erros[:10])); confere('sem erros no registro do Android', not erros)
 if falhas: sys.exit(f'falhas: {falhas}')
 print('app Android ok')
