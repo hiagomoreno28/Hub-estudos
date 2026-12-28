@@ -11,12 +11,12 @@ def tela():
     except (ValueError, X.ParseError): return []
 def foto(n): open(f'saida/{n}.png', 'wb').write(adb('exec-out', 'screencap', '-p', bin=True))
 def acha(txt, espera=20):
-    """Texto na tela; com ^ na frente, tem de começar por ele."""
+    """Texto na tela; com ^ na frente, tem de começar por ele; com =, tem de ser ele."""
     fim = time.time() + espera
     while True:
         t = tela()
         for s, b in t:
-            if (s.startswith(txt[1:]) if txt[0] == '^' else txt in s): return b
+            if (s.startswith(txt[1:]) if txt[0] == '^' else s == txt[1:] if txt[0] == '=' else txt in s): return b
         if time.time() > fim:
             foto('falha-' + re.sub(r'\W', '', txt)); falhas.append(txt); print(f'NÃO ACHEI "{txt}" em {[s for s, _ in t if s]}', flush=True); return None
         time.sleep(.5)
@@ -50,7 +50,7 @@ if '20' not in vistos: print(vistos)
 toca('Salvar no registro'); acha('Feito nesta volta')
 
 toca('^Começar'); acha('Nesta sessão'); foto('04-sessao')
-toca('^Começar'); time.sleep(1.5); foto('05-permissao'); toca('^Allow'); time.sleep(1)
+toca('^Começar'); time.sleep(1.5); foto('05-permissao'); toca('=Allow'); time.sleep(1)
 w, h = map(int, re.findall(r'(\d+)x(\d+)', adb('shell', 'wm', 'size'))[-1]); w, h = max(w, h), min(w, h)
 for y in (.4, .5, .6): adb('shell', f'input stylus swipe {int(w * .6)} {int(h * y)} {int(w * .8)} {int(h * y)} 500'); time.sleep(.6)
 foto('06-caneta'); folha = [s for s, _ in tela() if s.startswith('Folha para')]; print(folha, w, h); confere('caneta escreve', '3 traços' in str(folha))
