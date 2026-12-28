@@ -1,11 +1,11 @@
-# Monta o APK sem assinatura, testa no emulador e guarda o resultado como artefato.
+# Monta o APK sem assinatura, testa no emulador e deixa o resultado na branch android-saida.
 name: Android
 on:
   push:
     branches: [main, 'claude/**']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -47,5 +47,10 @@ jobs:
         if: always()
         run: rm -f testes/saida/t.jks testes/saida/teste.apk
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with: { name: estudos, path: testes/saida, retention-days: 30 }
+      - name: Guardar o resultado na branch android-saida
+        run: |
+          cd testes/saida && git init -q -b android-saida && git add -f .
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Resultado de $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" android-saida
