@@ -87,10 +87,10 @@ const sv = http.createServer((q, r) => { const f = path.join(raiz, q.url === '/'
   assert.equal(await p2.evaluate(() => nativo.voltar()), false); await p2.context().close();
 
   // tablet em pé e tela dividida
-  for (const [n, w, h] of [['em-pe', 880, 1330], ['dividida', 700, 808]]) {
+  for (const [n, w, h] of [['baixa', 1280, 740], ['em-pe', 880, 1330], ['dividida', 700, 808]]) {
     await p.setViewportSize({ width: w, height: h });
     for (const t of ['Início', 'Ciclo', 'Números']) { await p.click('nav >> text=' + t); await foto(p, `16-${n}-${t.normalize('NFD').replace(/[^a-z]/gi, '')}`); }
-    await p.click('nav >> text=Início'); await p.click('section[aria-label^=Prévia] >> text=Começar'); await foto(p, `16-${n}-sessao`); await bt(p, 'Terminar'); await foto(p, `16-${n}-registrar`); await bt(p, 'Descartar'); await p.click('.papel .er');
+    await p.click('nav >> text=Início'); await p.click('section[aria-label^=Prévia] >> text=Começar'); await foto(p, `16-${n}-sessao`); await bt(p, 'Terminar'); await foto(p, `16-${n}-registrar`); { const b = await p.locator('[data-a=salvar]').boundingBox(); assert.ok(n !== 'baixa' || b.y + b.height <= h, 'Salvar à vista'); } await bt(p, 'Descartar'); await p.click('.papel .er');
   }
   assert.deepEqual(erros, []); console.log('telas ok'); await b.close(); sv.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -99,7 +99,7 @@ ${s ? `<button class="c r" data-a="retomar" style="min-height:72px">${dot(cor(s.
 <section>${tit('Próximas sessões', '1 h cada')}<div class="c l">${l.map((x, i) => `<button class="r${i === sel ? ' sel' : ''}" style="min-height:76px" data-a="sel" data-i="${i}" aria-pressed="${i === sel}">${dot(x.rev ? null : x.m.cor)}<span class="g"><b>${x.rev ? 'Revisões vencidas' : esc(x.m.nome)}</b><br><span class="s">${esc(x.rev ? x.rev.map((r) => r.assunto).slice(0, 3).join(', ') : x.agora.t)}</span></span><span class="m mu">${i + 1}</span></button>`).join('')}</div></section>
 <div class="c l fim"><button class="r" data-a="revisoes"><span class="mu">${ic('revisao')}</span><span class="g">Revisões vencidas</span><span class="m">${v}</span>${SETA}</button><button class="r" data-a="ir" data-t="ciclo"><span class="mu">${ic('ciclo')}</span><span class="g">Aulas na fila</span><span class="m">${n.total - n.aulas}</span>${SETA}</button></div>
 </div><div class="col">${previa(l[sel])}
-<section>${tit('Pontos a ganhar', num(soma(pts, (p) => p.g)) + ' / ' + num(soma(pts, (p) => p.m.peso)))}<button class="c col" data-a="ir" data-t="numeros" style="width:100%;gap:18px">${pts.slice(0, 3).map((p, i) => `<span style="display:flex;flex-direction:column;gap:8px"><span class="x"><span style="display:flex;align-items:center;gap:10px">${dot(p.m.cor)}${esc(p.m.nome)}</span><span class="m">${p.g} <span class="mu">/ ${p.m.peso}</span></span></span><span class="t"><i${i ? '' : ' class="v1"'} style="width:${p.falta / p.m.peso * 100}%"></i></span></span>`).join('')}</button></section></div></div></main>`;
+<section>${tit('Pontos a ganhar', num(soma(pts, (p) => p.g)) + ' / ' + num(soma(pts, (p) => p.m.peso)))}<button class="c col" data-a="ir" data-t="numeros" style="width:100%;gap:18px;align-items:stretch">${pts.slice(0, 3).map((p, i) => `<span style="display:flex;flex-direction:column;gap:8px"><span class="x"><span style="display:flex;align-items:center;gap:10px">${dot(p.m.cor)}${esc(p.m.nome)}</span><span class="m">${p.g} <span class="mu">/ ${p.m.peso}</span></span></span><span class="t"><i${i ? '' : ' class="v1"'} style="width:${p.falta / p.m.peso * 100}%"></i></span></span>`).join('')}</button></section></div></div></main>`;
   },
 
   /* ---------- ciclo ---------- */
@@ -147,7 +147,7 @@ ${r.sessao ? '' : `<section>${tit('Matéria')}<div class="chips">${[...E.materia
 <section id="datas">${datas()}</section></div>
 <div class="col"><section>${tit('Números da sessão')}<div class="c l">${linhaDia()}${passo('Minutos', 'min', r.min)}${passo('Questões', 'q', r.q)}${passo('Acertos', 'a', r.a)}<button class="r" data-a="escolherPrint"><span class="j">${ic('foto')}</span><span class="g">Ler questões de um print</span>${SETA}</button></div></section>
 ${escolhas()}
-<div class="fim col" style="gap:12px">${r.sessao && E.sessao.ciclo ? `<p class="s" style="margin:0 4px">Ao salvar, o ciclo passa para ${esc(proximaDepois())}.</p>` : ''}<div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px"><button class="b xl" data-a="descartar">Descartar</button><button class="b p xl" data-a="salvar">Salvar</button></div></div></div></div></main>`;
+${r.sessao && E.sessao.ciclo ? `<p class="s fim" style="margin:auto 4px -20px">Ao salvar, o ciclo passa para ${esc(proximaDepois())}.</p>` : ''}<div class="pe fim"><button class="b xl" data-a="descartar">Descartar</button><button class="b p xl" data-a="salvar">Salvar</button></div></div></div></main>`;
   },
 
   /* ---------- registrar por print ---------- */
@@ -158,7 +158,7 @@ ${escolhas()}
 <div class="col"><section>${tit(P.lido.q == null && P.lido.a == null ? 'Preencha pelos botões' : 'O que foi lido')}<div class="c l">${P.volta ? '' : linhaDia()}${passo('Questões', 'q', r.q)}${passo('Acertos', 'a', r.a)}${passo('Minutos', 'min', r.min)}</div></section>
 ${P.volta ? '' : `<section>${tit('Matéria')}<div class="chips">${E.materias.filter((m) => m.peso).map((m) => `<button class="chip" data-a="regMat" data-id="${m.id}" aria-pressed="${r.m === m.id}">${esc(m.nome)}</button>`).join('')}</div></section>${escolhas(true)}`}
 <p class="s fim" style="margin-inline:4px"><span id="pct"></span> de acerto, e a meta é ${E.meta}%. Nada é salvo antes do seu ok.</p>
-<div style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px"><button class="b xl" data-a="${P.volta ? 'escolherPrint' : 'voltar'}">${P.volta ? 'Outro print' : 'Descartar'}</button><button class="b p xl" data-a="${P.volta ? 'usarPrint' : 'salvar'}">${P.volta ? 'Usar estes números' : 'Salvar no registro'}</button></div></div></div></main>`;
+<div class="pe"><button class="b xl" data-a="${P.volta ? 'escolherPrint' : 'voltar'}">${P.volta ? 'Outro print' : 'Descartar'}</button><button class="b p xl" data-a="${P.volta ? 'usarPrint' : 'salvar'}">${P.volta ? 'Usar estes números' : 'Salvar no registro'}</button></div></div></div></main>`;
   },
 };
 
