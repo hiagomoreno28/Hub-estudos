@@ -243,10 +243,11 @@ function abreFolha() {
   const cv = $('pauta'), chave = E.sessao.m + '|' + E.sessao.top, f = F = { cv, chave, tr: [], caneta: false, mudou: false }, c = cv.getContext('2d');
   const cor = () => getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
   const risca = (t, i) => { const W = cv.clientWidth, a = t[i - 1], b = t[i]; c.lineWidth = 1 + 2.4 * b[2]; c.beginPath(); c.moveTo(a[0] * W, a[1] * W); c.lineTo(b[0] * W, b[1] * W); c.stroke(); };
+  const conta = () => { $('dica').hidden = !!f.tr.length; cv.setAttribute('aria-label', 'Folha para escrever à mão' + (f.tr.length ? ', ' + pl(f.tr.length, 'traço', 'traços') : '')); };
   f.pinta = () => {
     const e = devicePixelRatio || 1; cv.width = cv.clientWidth * e; cv.height = cv.clientHeight * e; c.scale(e, e); c.lineCap = c.lineJoin = 'round'; c.strokeStyle = cor();
     for (const t of f.tr) for (let i = 1; i < t.length; i++) risca(t, i);
-    $('dica').hidden = !!f.tr.length;
+    conta();
   };
   f.ro = new ResizeObserver(f.pinta); f.ro.observe(cv);
   let atual = null, apaga = false;
@@ -264,7 +265,7 @@ function abreFolha() {
     if (!atual || e.pointerId !== atual.id) return;
     for (const x of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const p = pt(x), u = atual.t[atual.t.length - 1]; if (Math.hypot(p[0] - u[0], p[1] - u[1]) > .0012) { atual.t.push(p); risca(atual.t, atual.t.length - 1); } }
   });
-  const fim = (e) => { if (apaga) { apaga = false; guarda(); } else if (atual && e.pointerId === atual.id) { f.tr.push(atual.t); atual = null; f.mudou = true; guarda(); } };
+  const fim = (e) => { if (apaga) { apaga = false; guarda(); } else if (atual && e.pointerId === atual.id) { f.tr.push(atual.t); atual = null; f.mudou = true; conta(); guarda(); } };
   cv.addEventListener('pointerup', fim); cv.addEventListener('pointercancel', fim);
   let espera; const guarda = f.guarda = () => { clearTimeout(espera); espera = setTimeout(() => { if (f.mudou) { f.mudou = false; folhaGrava(chave, f.tr); } }, 400); };
   folhaLe(chave).then((v) => { if (F === f && Array.isArray(v)) { f.tr = [...v, ...f.tr]; } if (F === f) f.pinta(); });

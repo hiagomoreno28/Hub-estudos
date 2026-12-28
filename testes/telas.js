@@ -34,6 +34,12 @@ const sv = http.createServer((q, r) => { const f = path.join(raiz, q.url === '/'
   await p.click('#ligar'); await p.clock.fastForward(10 * 60000); assert.match(await p.textContent('#tempo'), /^1[45]:/);
   const cv = await p.locator('#pauta').boundingBox();
   await p.mouse.move(cv.x + 80, cv.y + 90); await p.mouse.down(); for (let i = 0; i < 40; i++) await p.mouse.move(cv.x + 80 + i * 8, cv.y + 90 + 24 * Math.sin(i / 3)); await p.mouse.up();
+  // caneta: o traço entra, a mão apoiada depois não risca e o botão lateral apaga
+  const cdp = await p.context().newCDPSession(p), rato = (type, x, y, o) => cdp.send('Input.dispatchMouseEvent', { type, x: cv.x + x, y: cv.y + y, button: 'left', buttons: 1, clickCount: 1, pointerType: 'pen', force: .6, ...o });
+  const tracos = async () => +((await p.getAttribute('#pauta', 'aria-label')).match(/, (\d+) traço/)?.[1] || 0), linha = async (y, o) => { await rato('mousePressed', 60, y, o); for (let i = 1; i < 9; i++) await rato('mouseMoved', 60 + i * 20, y, o); await rato('mouseReleased', 220, y, o); };
+  assert.equal(await tracos(), 1); await linha(300); assert.equal(await tracos(), 2);
+  await p.touchscreen.tap(cv.x + 300, cv.y + 250); assert.equal(await tracos(), 2);
+  await linha(300, { button: 'right', buttons: 2 }); assert.equal(await tracos(), 1);
   await p.clock.fastForward(15.5 * 60000); assert.equal(await p.textContent('#fase'), 'Pausa');
   await p.clock.fastForward(5 * 60000); assert.equal(await p.textContent('#fase'), 'Foco 2 de 2');
   await foto(p, '3-sessao-andando');

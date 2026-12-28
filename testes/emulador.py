@@ -52,12 +52,17 @@ toca('Salvar no registro'); acha('Feito nesta volta')
 toca('^Começar'); acha('Nesta sessão'); foto('04-sessao')
 toca('^Começar'); time.sleep(1.5); foto('05-permissao'); toca('^Allow'); time.sleep(1)
 w, h = map(int, re.findall(r'(\d+)x(\d+)', adb('shell', 'wm', 'size'))[-1]); w, h = max(w, h), min(w, h)
-adb('shell', 'input', 'stylus', 'swipe', str(int(w * .75)), str(int(h * .5)), str(int(w * .9)), str(int(h * .6)), '400'); time.sleep(1); foto('06-caneta')
+for y in (.4, .5, .6): adb('shell', f'input stylus swipe {int(w * .6)} {int(h * y)} {int(w * .8)} {int(h * y)} 500'); time.sleep(.6)
+foto('06-caneta'); folha = [s for s, _ in tela() if s.startswith('Folha para')]; print(folha, w, h); confere('caneta escreve', '3 traços' in str(folha))
 confere('avisos marcados', adb('shell', 'dumpsys', 'alarm').count(f'{PK}/.Aviso') > 0)
-adb('shell', 'input', 'keyevent', '3'); time.sleep(2); adb('shell', 'am', 'kill', PK)
-adb('root'); time.sleep(3); adb('wait-for-device')  # só para mudar o relógio: como root, o Android não deixa um app passar arquivo a outro
-agora = int(re.search(r'\d+', adb('shell', 'date', '+%s'))[0]); adb('shell', f'date @{agora + 25 * 60}'); time.sleep(4)
-avisos = adb('shell', 'dumpsys', 'notification', '--noredact'); confere('aviso do fim do foco com o app fechado', 'Hora da pausa' in avisos); foto('07-aviso')
+adb('shell', 'input', 'keyevent', '3'); time.sleep(2); adb('root'); time.sleep(3); adb('wait-for-device')  # só para fechar o app à força e mudar o relógio: como root, o Android não deixa um app passar arquivo a outro
+adb('shell', f'kill $(pidof {PK})'); time.sleep(1); confere('app fechado', not adb('shell', 'pidof', PK).strip())
+agora = int(re.search(r'\d+', adb('shell', 'date', '+%s'))[0]); adb('shell', f'date @{agora + 25 * 60}'); 
+for _ in range(20):
+    time.sleep(1.5); avisos = adb('shell', 'dumpsys', 'notification', '--noredact')
+    if 'Hora da pausa' in avisos: break
+else: print(adb('shell', f'dumpsys package {PK} | grep POST_NOTIF; date; dumpsys alarm | grep -B2 -A6 "Alarm{{.*{PK}"; logcat -d | grep -iE "NotificationService|BroadcastQueue|{PK}" | tail -25')[-5000:])
+confere('aviso do fim do foco com o app fechado', 'Hora da pausa' in avisos); foto('07-aviso')
 abre(); time.sleep(2); foto('08-pausa'); toca('Sessão aberta'); acha('Pausa'); foto('09-sessao-na-pausa')
 toca('^Terminar'); acha('Números da sessão'); foto('10-registrar'); toca('^Salvar'); acha('Feito nesta volta')
 confere('avisos cancelados', len(re.findall(r'(?:RTC_WAKEUP|RTC) #\d+: Alarm\{[^}]*' + re.escape(PK), adb('shell', 'dumpsys', 'alarm'))) == 0)
@@ -68,7 +73,7 @@ arq = adb('shell', 'cat /sdcard/Download/estudos-*.json /sdcard/Documents/estudo
 toca('Enviar para o Drive'); time.sleep(3); foto('14-compartilhar'); volta()
 adb('shell', 'am', 'force-stop', PK); abre(); acha('Atos, aula 3 de 3'); foto('15-reaberto')
 adb('shell', 'cmd', 'uimode', 'night', 'yes'); time.sleep(3); foto('16-escuro')
-toca('Abrir PDF'); time.sleep(2); foto('17-escolher-pdf'); confere('seletor de PDF', 'documentsui' in adb('shell', 'dumpsys activity activities | grep -i topResumedActivity')); volta()
+toca('^Administração Pública Atos'); toca('Abrir PDF'); time.sleep(2); foto('17-escolher-pdf'); confere('seletor de PDF', 'documentsui' in adb('shell', 'dumpsys activity activities | grep -i topResumedActivity')); volta()
 toca('^Ciclo'); volta(); acha('Feito nesta volta'); volta(); time.sleep(1); confere('voltar sai do app', PK not in adb('shell', 'dumpsys activity activities | grep -i topResumedActivity'))
 log = adb('logcat', '-d'); erros = [l for l in log.splitlines() if 'FATAL EXCEPTION' in l or 'CONSOLE' in l and 'Uncaught' in l or 'AndroidRuntime' in l and PK in l]; print('\n'.join(erros[:10])); confere('sem erros no registro do Android', not erros)
 if falhas: sys.exit(f'falhas: {falhas}')
