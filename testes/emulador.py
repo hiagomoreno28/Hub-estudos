@@ -21,7 +21,7 @@ def acha(txt, espera=20):
             foto('falha-' + re.sub(r'\W', '', txt)); falhas.append(txt); print(f'NÃO ACHEI "{txt}" em {[s for s, _ in t if s]}', flush=True); return None
         time.sleep(.5)
 def precisa(txt, espera=20):
-    if not acha(txt, espera): print(adb('shell', 'logcat -d -t 400 | grep -iE "hiagomoreno28|chromium|Permission|MediaProvider|mlkit|AndroidRuntime|System.err|UriGrants"')[-5000:]); sys.exit(f'falhas: {falhas}')
+    if not acha(txt, espera): print('\n'.join(l for l in adb('logcat', '-d').splitlines() if re.search(r' estudos|UriGrants|chromium|SecurityException|FATAL|mlkit|at io.github', l))[-5000:]); sys.exit(f'falhas: {falhas}')
 def toca(txt):
     b = acha(txt)
     if b:
@@ -37,7 +37,6 @@ def midia(arquivo, tipo, colecao):
     return f"content://media/external/{colecao}/{re.search(r'_id=(\d+)', q)[1]}"
 def manda(uri, tipo): print(abre('-a', 'android.intent.action.SEND', '-d', uri, '-t', tipo, '--eu', 'android.intent.extra.STREAM', uri, '--grant-read-uri-permission').strip())
 
-adb('root'); time.sleep(3); adb('wait-for-device')
 adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable'); adb('shell', 'settings put global auto_time 0; settings put system screen_off_timeout 1800000')
 print(adb('install', '-r', 'saida/teste.apk')); assert PK in adb('shell', 'pm', 'list', 'packages')
 perm = adb('shell', 'dumpsys', 'package', PK); confere('sem permissão de internet', 'android.permission.INTERNET' not in perm)
@@ -56,6 +55,7 @@ w, h = map(int, re.findall(r'(\d+)x(\d+)', adb('shell', 'wm', 'size'))[-1]); w, 
 adb('shell', 'input', 'stylus', 'swipe', str(int(w * .75)), str(int(h * .5)), str(int(w * .9)), str(int(h * .6)), '400'); time.sleep(1); foto('06-caneta')
 confere('avisos marcados', adb('shell', 'dumpsys', 'alarm').count(f'{PK}/.Aviso') > 0)
 adb('shell', 'input', 'keyevent', '3'); time.sleep(2); adb('shell', 'am', 'kill', PK)
+adb('root'); time.sleep(3); adb('wait-for-device')  # só para mudar o relógio: como root, o Android não deixa um app passar arquivo a outro
 agora = int(re.search(r'\d+', adb('shell', 'date', '+%s'))[0]); adb('shell', f'date @{agora + 25 * 60}'); time.sleep(4)
 avisos = adb('shell', 'dumpsys', 'notification', '--noredact'); confere('aviso do fim do foco com o app fechado', 'Hora da pausa' in avisos); foto('07-aviso')
 abre(); time.sleep(2); foto('08-pausa'); toca('Sessão aberta'); acha('Pausa'); foto('09-sessao-na-pausa')
