@@ -7,6 +7,7 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.*;
+import android.util.Log;
 import android.view.*;
 import android.webkit.*;
 import android.widget.Toast;
@@ -153,7 +154,7 @@ public class Principal extends Activity {
         if (o.size() > LIMITE) { avisa("Arquivo grande demais."); return; }
       }
       chama("arquivo", JSONObject.quote(o.toString("UTF-8")));
-    } catch (Exception e) { avisa("Não consegui ler o arquivo."); }
+    } catch (Exception e) { Log.w("estudos", "arquivo recebido", e); avisa("Não consegui ler o arquivo."); }
   }
 
   @Override public void onBackPressed() {

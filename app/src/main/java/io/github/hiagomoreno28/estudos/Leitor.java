@@ -3,7 +3,7 @@ package io.github.hiagomoreno28.estudos;
 import android.content.Context;
 import android.graphics.*;
 import android.net.Uri;
-import android.util.Base64;
+import android.util.*;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.*;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
@@ -30,7 +30,7 @@ class Leitor {
             .addOnSuccessListener(t -> pronto.accept(resposta(b, img, t)))
             .addOnFailureListener(e -> pronto.accept(erro()))
             .addOnCompleteListener(t -> r.close());
-      } catch (Exception | OutOfMemoryError e) { pronto.accept(erro()); }
+      } catch (Exception | OutOfMemoryError e) { Log.w("estudos", "print", e); pronto.accept(erro()); }
     }).start();
   }
 

@@ -20,20 +20,22 @@ def acha(txt, espera=20):
         if time.time() > fim:
             foto('falha-' + re.sub(r'\W', '', txt)); falhas.append(txt); print(f'NÃO ACHEI "{txt}" em {[s for s, _ in t if s]}', flush=True); return None
         time.sleep(.5)
+def precisa(txt, espera=20):
+    if not acha(txt, espera): print(adb('shell', 'logcat -d -t 400 | grep -iE "hiagomoreno28|chromium|Permission|MediaProvider|mlkit|AndroidRuntime|System.err|UriGrants"')[-5000:]); sys.exit(f'falhas: {falhas}')
 def toca(txt):
     b = acha(txt)
     if b:
         x0, y0, x1, y1 = map(int, re.findall(r'-?\d+', b)); adb('shell', 'input', 'tap', str((x0 + x1) // 2), str((y0 + y1) // 2)); time.sleep(1)
 def confere(nome, ok): print(nome, 'ok' if ok else 'FALHOU', flush=True); falhas.extend([] if ok else [nome])
 def volta(): adb('shell', 'input', 'keyevent', '4'); time.sleep(1)
-def abre(*a): adb('shell', 'am', 'start', '-W', '-n', f'{PK}/.Principal', *a)
+def abre(*a): return adb('shell', 'am', 'start', '-W', '-n', f'{PK}/.Principal', *a)
 def midia(arquivo, tipo, colecao):
     """Põe o arquivo no aparelho e devolve o endereço dele, como outro app compartilharia."""
     adb('push', arquivo, '/sdcard/Download/'); n = os.path.basename(arquivo)
     adb('shell', f'content call --uri content://media --method scan_file --arg /sdcard/Download/{n}'); time.sleep(2)
     q = adb('shell', f"content query --uri content://media/external/{colecao} --projection _id --where \"_display_name='{n}'\""); print(q.strip())
     return f"content://media/external/{colecao}/{re.search(r'_id=(\d+)', q)[1]}"
-def manda(uri, tipo): abre('-a', 'android.intent.action.SEND', '-d', uri, '-t', tipo, '--eu', 'android.intent.extra.STREAM', uri, '--grant-read-uri-permission')
+def manda(uri, tipo): print(abre('-a', 'android.intent.action.SEND', '-d', uri, '-t', tipo, '--eu', 'android.intent.extra.STREAM', uri, '--grant-read-uri-permission').strip())
 
 adb('root'); time.sleep(3); adb('wait-for-device')
 adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable'); adb('shell', 'settings put global auto_time 0; settings put system screen_off_timeout 1800000')
@@ -41,9 +43,9 @@ print(adb('install', '-r', 'saida/teste.apk')); assert PK in adb('shell', 'pm', 
 perm = adb('shell', 'dumpsys', 'package', PK); confere('sem permissão de internet', 'android.permission.INTERNET' not in perm)
 
 abre(); acha('Começar vazio'); foto('01-boas-vindas')
-manda(midia('saida/exemplo.json', 'application/json', 'file'), 'application/json'); acha('Atos, aula 2 de 3'); foto('02-inicio')
+manda(midia('saida/exemplo.json', 'application/json', 'file'), 'application/json'); precisa('Atos, aula 2 de 3'); foto('02-inicio')
 
-manda(midia('print.png', 'image/png', 'images/media'), 'image/png'); acha('Confira o que o hub leu', 40); time.sleep(1); foto('03-print')
+manda(midia('print.png', 'image/png', 'images/media'), 'image/png'); precisa('Confira o que o hub leu', 40); time.sleep(1); foto('03-print')
 vistos = [s for s, _ in tela()]; confere('print lido: 20 questões, 14 acertos, 32 minutos', all(n in vistos for n in ('20', '14', '32')))
 if '20' not in vistos: print(vistos)
 toca('Salvar no registro'); acha('Feito nesta volta')
