@@ -1,0 +1,39 @@
+Serving...
+Performing Incremental Install
+Success
+Install command complete in 2802 ms
+All files should be loaded. Notifying the device.
+
+sem permissão de internet ok
+Row: 0 _id=1000000017
+Starting: Intent { act=android.intent.action.SEND dat=content://media/... typ=application/json flg=0x1 cmp=io.github.hiagomoreno28.estudos/.Principal (has extras) }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: io.github.hiagomoreno28.estudos/.Principal
+TotalTime: 0
+WaitTime: 15
+Complete
+Row: 0 _id=1000000020
+Starting: Intent { act=android.intent.action.SEND dat=content://media/... typ=image/png flg=0x1 cmp=io.github.hiagomoreno28.estudos/.Principal (has extras) }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+Status: ok
+LaunchState: UNKNOWN (0)
+Activity: io.github.hiagomoreno28.estudos/.Principal
+TotalTime: 0
+WaitTime: 10
+Complete
+print lido: 20 questões, 14 acertos, 32 minutos ok
+['Folha para escrever à mão, 3 traços'] 2560 1600
+caneta escreve ok
+avisos marcados ok
+app fechado ok
+aviso do fim do foco com o app fechado ok
+avisos cancelados ok
+backup salvo com 3 registros e a folha ok
+[0.4042,0.2309,1],[0.4065,0.2309,1],[0.4195,0.2309,1],[0.434,0.2309,1],[0.4581,0.2309,1],[0.4808,0.2309,1],[0.5396,0.2309,1],[0.5769,0.2309,1],[0.6268,0.2309,1],[0.6686,0.2309,1],[0.7122,0.2309,1]]]}}
+seletor de PDF ok
+voltar sai do app ok
+
+sem erros no registro do Android ok
+app Android ok
