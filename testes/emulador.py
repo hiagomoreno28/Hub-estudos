@@ -47,7 +47,7 @@ manda(midia('saida/exemplo.json', 'application/json', 'file'), 'application/json
 manda(midia('print.png', 'image/png', 'images/media'), 'image/png'); precisa('Confira o que o hub leu', 40); time.sleep(1); foto('03-print')
 vistos = [s for s, _ in tela()]; confere('print lido: 20 questões, 14 acertos, 32 minutos', all(n in vistos for n in ('20', '14', '32')))
 if '20' not in vistos: print(vistos)
-toca('Salvar no registro'); acha('Feito nesta volta')
+toca('Salvar no registro'); acha('Esta semana')
 
 toca('^Começar'); acha('Nesta sessão'); foto('04-sessao')
 toca('^Começar'); time.sleep(1.5); foto('05-permissao'); toca('=Allow'); time.sleep(1)
@@ -64,9 +64,10 @@ for _ in range(20):
 else: print(adb('shell', f'dumpsys package {PK} | grep POST_NOTIF; date; dumpsys alarm | grep -B2 -A6 "Alarm{{.*{PK}"; logcat -d | grep -iE "NotificationService|BroadcastQueue|{PK}" | tail -25')[-5000:])
 confere('aviso do fim do foco com o app fechado', 'Hora da pausa' in avisos); foto('07-aviso')
 abre(); time.sleep(2); foto('08-pausa'); toca('Sessão aberta'); acha('Pausa'); foto('09-sessao-na-pausa')
-toca('^Terminar'); acha('Números da sessão'); foto('10-registrar'); toca('^Salvar'); acha('Feito nesta volta')
+toca('^Terminar'); acha('Números da sessão'); foto('10-registrar'); toca('^Salvar'); acha('Esta semana')
 confere('avisos cancelados', len(re.findall(r'(?:RTC_WAKEUP|RTC) #\d+: Alarm\{[^}]*' + re.escape(PK), adb('shell', 'dumpsys', 'alarm'))) == 0)
 
+toca('^Hoje,'); acha('O que você fez'); time.sleep(1); foto('10b-dia'); toca('=Semana'); acha('por dia de estudo'); time.sleep(1); foto('10c-semana'); toca('=Mês'); acha('Semana a semana'); time.sleep(1); foto('10d-mes')
 toca('^Ciclo'); acha('Sessões por volta'); foto('11-ciclo'); toca('^Números'); acha('Pontos a ganhar'); foto('12-numeros')
 toca('^Ajustes'); toca('Salvar arquivo no tablet'); time.sleep(2); foto('13-salvar'); toca('SAVE'); time.sleep(2)
 arq = adb('shell', 'cat /sdcard/Download/estudos-*.json /sdcard/Documents/estudos-*.json 2>/dev/null'); confere('backup salvo com 3 registros e a folha', arq.count('"min"') >= 3 and '"folhas":{"' in arq); print(arq[-200:])
@@ -74,7 +75,7 @@ toca('Enviar para o Drive'); time.sleep(3); foto('14-compartilhar'); volta()
 adb('shell', 'am', 'force-stop', PK); abre(); acha('Atos, aula 3 de 3'); foto('15-reaberto')
 adb('shell', 'cmd', 'uimode', 'night', 'yes'); time.sleep(3); foto('16-escuro')
 toca('^Administração Pública Atos'); toca('Abrir PDF'); time.sleep(2); foto('17-escolher-pdf'); confere('seletor de PDF', 'documentsui' in adb('shell', 'dumpsys activity activities | grep -i topResumedActivity')); volta()
-toca('^Ciclo'); volta(); acha('Feito nesta volta'); volta(); time.sleep(1); confere('voltar sai do app', PK not in adb('shell', 'dumpsys activity activities | grep -i topResumedActivity'))
+toca('^Ciclo'); volta(); acha('Esta semana'); volta(); time.sleep(1); confere('voltar sai do app', PK not in adb('shell', 'dumpsys activity activities | grep -i topResumedActivity'))
 # só do app: o uiautomator às vezes cai sozinho ao fechar
 log = adb('logcat', '-d'); erros = [l for l in log.splitlines() if 'CONSOLE' in l and 'Uncaught' in l or PK in l and re.search(r'AndroidRuntime|DEBUG +:|ANR in', l)]
 print('\n'.join(erros[:10])); confere('sem erros no registro do Android', not erros)

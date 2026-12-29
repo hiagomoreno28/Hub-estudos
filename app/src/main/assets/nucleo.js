@@ -128,4 +128,28 @@ function pontos(e) {
     return { m, rq, ra, min: soma(R, (r) => r.min), falta, g: Math.round(falta) };
   }).sort((x, y) => y.falta - x.falta);
 }
-if (typeof module !== 'undefined') module.exports = { dn, iso, hojeN, novo, validar, montar, materia, aula, sessoes, refazerVolta, fecharVolta, puxar, agendar, revisou, vencidas, MODOS, zerar, falta, focado, virar, andar, ligar, alarmes, numeros, pontos };
+/** Aulas terminadas num registro. Os importados do painel antigo só têm a anotação. */
+function aulasDe(r) {
+  if (r.aulas != null) return r.aulas;
+  if (r.m === 'rev') return 0;
+  const n = r.nota || '', l = n.match(/\baula \d+/gi) || [], v = n.match(/\baulas ((?:\d+(?:, | e )?)+)/i);
+  return l.length + (v ? v[1].match(/\d+/g).length : 0);
+}
+/** Minutos, dias com estudo, aulas, questões e sessões do ciclo entre dois dias, os dois incluídos. */
+function periodo(e, de, ate) {
+  const l = e.registros.filter((r) => { const d = dn(r.data); return d >= de && d <= ate; }), min = soma(l, (r) => r.min), dias = new Set(l.filter((r) => r.min > 0).map((r) => r.data)).size;
+  return { min, dias, media: dias ? Math.round(min / dias) : 0, aulas: soma(l, aulasDe), q: soma(l, (r) => r.q), a: soma(l, (r) => r.a), sessoes: l.filter((r) => r.ciclo).length };
+}
+const segunda = (n) => n - (new Date(n * DIA).getUTCDay() + 6) % 7;
+const primeiro = (n) => dn(iso(n).slice(0, 8) + '01');
+/** O período de cada matéria, com a revisão à parte: primeiro a de mais tempo. */
+function porMateria(e, de, ate) {
+  return [...e.materias.map((m) => m.id), 'rev'].map((id) => ({ id, ...periodo({ registros: e.registros.filter((r) => r.m === id) }, de, ate) })).filter((x) => x.min || x.q || x.aulas).sort((a, b) => b.min - a.min || b.q - a.q);
+}
+/** Hoje, a semana (de segunda a domingo), o mês e os últimos 7 dias. A meta conta 50 min de foco por sessão e 6 dias por semana. */
+function progresso(e, h) {
+  const seg = segunda(h), dia1 = primeiro(h), meta = e.porDia * 50;
+  return { hoje: periodo(e, h, h), semana: periodo(e, seg, h), mes: periodo(e, dia1, h), meta, metaSemana: meta * 6, dias: [6, 5, 4, 3, 2, 1, 0].map((k) => ({ d: h - k, min: periodo(e, h - k, h - k).min })) };
+}
+
+if (typeof module !== 'undefined') module.exports = { aulasDe, segunda, primeiro, porMateria, periodo, progresso, dn, iso, hojeN, novo, validar, montar, materia, aula, sessoes, refazerVolta, fecharVolta, puxar, agendar, revisou, vencidas, MODOS, zerar, falta, focado, virar, andar, ligar, alarmes, numeros, pontos };

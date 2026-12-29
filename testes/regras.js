@@ -34,6 +34,17 @@ e = N.novo(); N.materia(e, 'dadm').provaQ = 5; e.registros = [{ data: '2027-01-0
 t.equal(N.pontos(e).find((x) => x.m.id === 'dadm').g, 7); t.equal(N.pontos(e).find((x) => x.m.id === 'leg').g, 20);
 t.ok(N.validar(JSON.parse(JSON.stringify(e)))); t.equal(N.validar({ v: 1 }), null); t.equal(N.validar({ ...e, registros: [{ data: '<b>' }] }), null);
 
+// progresso: hoje, semana de segunda a domingo, mês, média por dia com estudo e aulas (as antigas saem da anotação)
+e = N.novo(); e.registros = [
+  { data: '2026-11-30', m: 'adm', min: 30, q: 0, a: 0, nota: 'x' }, { data: '2026-12-01', m: 'adm', min: 60, q: 10, a: 6, nota: 'Atos, aula 2 de 9' },
+  { data: '2026-12-08', m: 'port', min: 100, q: 0, a: 0, nota: 'Atos, aulas 3, 4 e 5' }, { data: '2026-12-13', m: 'port', min: 20, q: 5, a: 5, nota: 'Atos, aula 1 de 3', aulas: 0, ciclo: true }, { data: '2026-12-13', m: 'rev', min: 0, q: 0, a: 0, nota: 'aula 1' }];
+t.deepEqual(e.registros.map(N.aulasDe), [0, 1, 3, 0, 0]);
+let g = N.progresso(e, N.dn('2026-12-13')); // domingo
+t.deepEqual([g.hoje.min, g.hoje.sessoes, g.hoje.dias, g.semana.min, g.semana.media, g.mes.min, g.mes.dias, g.mes.media, g.mes.aulas, g.mes.q, g.mes.a], [20, 1, 1, 120, 60, 180, 3, 60, 4, 15, 11]);
+t.deepEqual([g.meta, g.metaSemana], [150, 900]); t.deepEqual(g.dias.map((x) => x.min), [0, 100, 0, 0, 0, 0, 20]);
+g = N.progresso(e, N.dn('2026-12-14')); t.equal(g.semana.min, 0); t.equal(g.semana.media, 0); // segunda começa do zero
+t.deepEqual(N.porMateria(e, N.dn('2026-12-01'), N.dn('2026-12-31')).map((x) => [x.id, x.min]), [['port', 120], ['adm', 60]]);
+
 // print: formatos possíveis de tela de resultado
 const l = (tx, x, y, w = tx.length * 14, h = 28) => ({ t: tx, x, y, w, h }), le = (...x) => { const { q, a, min: m } = lerPrint(x); return [q, a, m]; };
 t.deepEqual(le(l('Resultado', 40, 40), l('20', 80, 300), l('Questões', 50, 340), l('10', 380, 300), l('Acertos', 340, 340), l('10', 680, 300), l('Erros', 660, 340), l('Tempo', 50, 500), l('13 min', 50, 540)), [20, 10, 13]);

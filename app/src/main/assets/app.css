@@ -47,7 +47,8 @@ main.entra{animation:entra .28s var(--curva)}@keyframes entra{from{opacity:0;tra
 .cols{display:grid;gap:20px;flex:1 0 auto;grid-template-columns:var(--cols)}
 .col{display:flex;flex-direction:column;gap:20px}.enche{flex:1}.fim{margin-top:auto}
 .voltar{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin-left:-6px;padding:0 8px 0 0;border:0;background:none;color:var(--soft);font-size:13px}
-.fila{display:flex;gap:4px;margin-top:16px}.fila>span{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px}.fila i{width:100%;height:8px;border-radius:4px;background:var(--trilha)}.fila i.on{background:var(--jade)}
+.sete{display:flex;gap:2px;flex:none}.sete>span{width:28px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;line-height:14px;color:var(--soft)}.sete .on{color:var(--ink)}.sete>span>i{width:14px;height:60px;border-radius:4px;background:var(--trilha);overflow:hidden;display:flex;align-items:flex-end}.sete i i{width:100%;background:var(--jade);border-radius:4px}
+.linha{flex-direction:column;align-items:stretch;justify-content:center;gap:10px;min-height:64px}.volta{display:flex;gap:4px}.volta i{flex:1;height:8px;border-radius:4px;background:var(--trilha)}.volta i.on{background:var(--jade)}
 .passos li{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--fio)}.passos .m{width:60px;flex:none;line-height:21px}
 .tempo{font-size:112px;line-height:124px;font-weight:500;letter-spacing:-5px;margin:12px 0 12px -4px;white-space:nowrap}
 .pauta{flex:1;position:relative;min-height:300px}.pauta canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;background-image:linear-gradient(transparent 43px,var(--trilha) 43px);background-size:100% 44px}
@@ -57,6 +58,16 @@ main.entra{animation:entra .28s var(--curva)}@keyframes entra{from{opacity:0;tra
 .roda button{position:absolute;transform:translate(-50%,-50%);aspect-ratio:1;padding:0;border-radius:50%;border:4px solid var(--card);background:var(--alto);line-height:1.2;font-weight:500;text-align:center;transition:left .35s var(--curva),top .35s var(--curva),background .2s}
 .roda button .d{display:block;margin:0 auto 5px}.roda .hoje{background:var(--jadebg)}.roda .feito{background:var(--jade);color:var(--onjade)}.roda .feito .d{background:currentColor}.roda [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .foto{position:relative;margin:auto;max-width:100%}.foto img{display:block;max-width:100%;max-height:min(64vh,620px);border-radius:10px}.foto i{position:absolute;border:2px solid var(--jade);border-radius:6px;background:#1f7a6322}
+/* números por dia, semana e mês */
+.topo{flex-wrap:wrap}.topo>.x{gap:16px}.topo .q{display:grid;place-items:center}.q:disabled{opacity:.4}.abas{width:380px;max-width:100%}
+.n.g2+.de{margin-left:12px}.n.g2{font-size:72px;line-height:80px;letter-spacing:-2.4px}.kq{font-size:26px;line-height:32px;letter-spacing:-.4px;white-space:nowrap}
+.kqs{display:flex;gap:16px;border-top:1px solid var(--fio);padding-top:18px;margin-top:22px}.kqs>div{flex:1}.kqs.solto{border:1px solid var(--fio);padding:20px;margin:0}
+.graf{position:relative;flex:1;min-height:270px;display:flex;margin-top:16px}.graf .area{position:absolute;inset:24px 0 46px}.graf .area>p{position:absolute;left:0;right:0;border-bottom:1.5px dashed var(--mudo);padding-bottom:3px}
+.graf>button{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;padding:0;border:0;background:none;text-align:center;line-height:18px}
+.pilha{position:absolute;left:50%;bottom:0;width:44px;max-width:80%;transform:translateX(-50%);display:flex;flex-direction:column;justify-content:flex-end;gap:2px}.pilha i{border-radius:4px}.pilha .nada{height:4px;flex:none;background:var(--trilha)}.pilha .m{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:minmax(68px,1fr);gap:6px}.cal.nomes{grid-auto-rows:auto;text-align:center}
+.cal button{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:8px 10px;border:1px solid var(--fio);border-radius:10px;background:var(--alto);color:var(--mudo);font-size:13px;white-space:nowrap}.cal .fez{background:var(--jadebg);color:var(--ink)}.cal .bateu{background:var(--jade);color:var(--onjade)}.cal .futuro{background:none}.cal .agora{border:2px solid var(--ink);padding:7px 9px}
+.leg{display:flex;flex-wrap:wrap;gap:8px 20px}.leg span{display:flex;align-items:center;gap:8px}.leg i{width:14px;height:14px;border-radius:4px}
 /* Salvar fica sempre à vista, mesmo quando a tela rola */
 .pe{position:sticky;bottom:-28px;z-index:2;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;margin-bottom:-28px;padding:12px 0 28px;background:var(--bg)}
 /* folha que sobe com detalhe ou ajuste */
@@ -70,5 +81,5 @@ main.entra{animation:entra .28s var(--curva)}@keyframes entra{from{opacity:0;tra
  nav{width:auto;flex-direction:row;padding:6px 12px;border:0;border-top:1px solid var(--fio);justify-content:space-around}nav>span{display:none}nav .fim{margin:0}
  .pe{bottom:-20px;margin-bottom:-20px;padding-bottom:20px}main{padding:20px}main.larga,main.larga.meio{padding:8px 20px 20px}.pauta{min-height:460px}
 }
-@media(max-width:560px){nav button{padding:0 10px;gap:8px}.tempo{font-size:88px;line-height:100px}.quatro{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:560px){.cal button{padding:6px;font-size:11px}.cal .agora{padding:5px}.kqs{flex-wrap:wrap}.kqs>div{flex:1 0 40%}nav button{padding:0 10px;gap:8px}.tempo{font-size:88px;line-height:100px}.quatro{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

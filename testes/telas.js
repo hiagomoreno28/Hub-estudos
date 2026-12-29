@@ -70,7 +70,16 @@ const sv = http.createServer((q, r) => { const f = path.join(raiz, q.url === '/'
   await p.click('nav >> text=Números'); await foto(p, '9-numeros'); await p.click('main >> text=Português'); await p.click('text=toque para ver >> xpath=../../button'); await foto(p, '10-registros');
   const nR = (await estado(p)).registros.length; await p.click('[aria-label="Apagar registro"] >> nth=0'); assert.equal((await estado(p)).registros.length, nR - 1); await bt(p, 'Desfazer'); assert.equal((await estado(p)).registros.length, nR); await p.click('[aria-label=Fechar]');
   await p.click('nav >> text=Início');
-  if (arq) { await p.click('button.r:has-text("Revisões vencidas"):has(svg)'); await foto(p, '11-revisoes'); await p.click('text=Já revisei >> nth=0'); assert.equal((await estado(p)).revisoes.filter((r) => r.feitas).length, 1); await p.click('[aria-label=Fechar]'); }
+  if (arq) { await p.click('button.r:has-text("Revisões vencidas")'); await bt(p, 'Ver assuntos'); await foto(p, '11-revisoes'); await p.click('text=Já revisei >> nth=0'); assert.equal((await estado(p)).revisoes.filter((r) => r.feitas).length, 1); await p.click('[aria-label=Fechar]'); }
+
+  // progresso: do Início para o dia, a semana e o mês, e de um para o outro
+  await p.click('nav >> text=Início'); await p.click('button[aria-label^="Hoje,"]'); assert.match(await p.textContent('h1'), /28 de dezembro/); assert.ok(await p.locator('[aria-label="Dia seguinte"]').isDisabled()); await foto(p, '16-dia');
+  if (arq) for (let i = 0; i < 11; i++) await p.click('[aria-label="Dia anterior"]'); else await p.click('[aria-label="Dia anterior"]');
+  await foto(p, '17-dia-antes'); if (arq) assert.match(await p.textContent('main'), /3 h 33/);
+  const dAntes = await p.textContent('h1'); await bt(p, 'Registrar estudo neste dia'); assert.doesNotMatch(await p.textContent('main'), /Hoje/); await bt(p, 'Início');
+  await p.click('nav >> text=Início'); await p.click('button:has-text("Esta semana")'); await p.click('[aria-label="Semana anterior"]'); if (arq) await p.click('[aria-label="Semana anterior"]'); await foto(p, '18-semana'); if (arq) assert.match(await p.textContent('main'), /14 a 20 de dezembro.*54 min.*11 h 19.*2 h 16.*103.*59%/s);
+  await p.click('nav >> text=Início'); await p.click('button.r:has-text("Dezembro")'); assert.match(await p.textContent('h1'), /Dezembro de 2026/i); await foto(p, '19-mes'); await p.click('[aria-label^="17 de dezembro"]'); assert.match(await p.textContent('h1'), /17 de dezembro/);
+  await p.click('.abas >> text=Mês'); await p.click('button:has-text("a atual")'); assert.match(await p.textContent('.abas [aria-pressed=true]'), /Semana/); await p.click('.abas >> text=Prova'); await foto(p, '20-prova'); await p.click('nav >> text=Início');
 
   // print que chega por Compartilhar, com o app parado e no meio de uma sessão
   const print = { img: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1000"><rect width="720" height="1000" fill="#fff"/><g font-size="30" font-family="sans-serif"><text x="50" y="66">Hífen</text><text x="80" y="326">20</text><text x="50" y="366">Questões</text><text x="380" y="326">10</text><text x="340" y="366">Acertos</text></g></svg>'), w: 720, h: 1000, linhas: [{ t: 'Hífen', x: 50, y: 40, w: 80, h: 30 }, { t: '20', x: 80, y: 300, w: 34, h: 30 }, { t: 'Questões', x: 50, y: 340, w: 130, h: 30 }, { t: '10', x: 380, y: 300, w: 34, h: 30 }, { t: 'Acertos', x: 340, y: 340, w: 110, h: 30 }] };
@@ -90,6 +99,7 @@ const sv = http.createServer((q, r) => { const f = path.join(raiz, q.url === '/'
   for (const [n, w, h] of [['baixa', 1280, 740], ['em-pe', 880, 1330], ['dividida', 700, 808]]) {
     await p.setViewportSize({ width: w, height: h });
     for (const t of ['Início', 'Ciclo', 'Números']) { await p.click('nav >> text=' + t); await foto(p, `16-${n}-${t.normalize('NFD').replace(/[^a-z]/gi, '')}`); }
+    for (const t of ['Dia', 'Semana', 'Mês']) { await p.click('nav >> text=Números'); await bt(p, t, '.abas'); await foto(p, `16-${n}-${t[0]}`); }
     await p.click('nav >> text=Início'); await p.click('section[aria-label^=Prévia] >> text=Começar'); await foto(p, `16-${n}-sessao`); await bt(p, 'Terminar'); await foto(p, `16-${n}-registrar`); { const b = await p.locator('[data-a=salvar]').boundingBox(); assert.ok(n !== 'baixa' || b.y + b.height <= h, 'Salvar à vista'); } await bt(p, 'Descartar'); await p.click('.papel .er');
   }
   assert.deepEqual(erros, []); console.log('telas ok'); await b.close(); sv.close();

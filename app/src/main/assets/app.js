@@ -5,6 +5,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const num = (x, d = 0) => x.toLocaleString('pt-BR', { maximumFractionDigits: d });
 const pl = (n, um, varios) => num(n) + ' ' + (n === 1 ? um : varios);
 const data = (n, o) => new Date(n * DIA).toLocaleDateString('pt-BR', { timeZone: 'UTC', ...o });
+const hm = (m) => (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''));
 const curta = (n) => data(n, { day: '2-digit', month: '2-digit' });
 const longa = (n) => data(n, { day: 'numeric', month: 'long' });
 
@@ -50,6 +51,8 @@ const menu = (a) => `<nav aria-label="Principal"><span>Estudos</span>${NAV.map((
 
 /* ---------- estado da tela ---------- */
 let T = 'inicio', sel = 0, roda = null, matSel = null, R = null, P = null, folhaAberta = null, relogio = 0;
+/* Números: a aba aberta e o dia que ela mostra; null é hoje. */
+let aba = 'prova', ref = null;
 const rolagem = {};
 
 function mostra(t = T) {
@@ -65,9 +68,11 @@ function mostra(t = T) {
 }
 
 /* ---------- início ---------- */
-/** As sessões que cabem no dia, com as revisões vencidas no fim. */
+/** Quantas sessões do ciclo ainda faltam hoje. */
+const faltam = () => Math.max(0, E.porDia - periodo(E, hojeN(), hojeN()).sessoes);
+/** As sessões que faltam no dia (ou as próximas, com o dia já cumprido), com as revisões vencidas no fim. */
 function doDia() {
-  const l = sessoes(E).filter((s) => !s.feita).slice(0, E.porDia), v = vencidas(E, hojeN());
+  const l = sessoes(E).filter((s) => !s.feita).slice(0, faltam() || E.porDia), v = vencidas(E, hojeN());
   return [...l, ...(v.length ? [{ rev: v }] : [])];
 }
 const passos = (s) => (s.rev
@@ -87,17 +92,56 @@ function previa(s) {
 <div class="bts"><button class="b p g" data-a="comecar">Começar</button>${s.rev ? '<button class="b" data-a="revisoes">Ver assuntos</button>' : s.agora.aula ? `<button class="b" data-a="pdf" data-k="${esc(chave)}">Abrir PDF</button>` : ''}</div></section>`;
 }
 
+/* ---------- números: dia, semana e mês ---------- */
+const abas = () => `<div class="seg abas" role="group" aria-label="Período">${[['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês'], ['prova', 'Prova']].map(([k, t]) => `<button data-a="ver" data-t="${k}" aria-pressed="${k === aba}">${t}</button>`).join('')}</div>`;
+const topo = (o, t, ant, dep, nome) => `<header class="x topo"><div class="x"><div style="display:flex;gap:4px"><button class="q" data-a="ver" data-t="${aba}" data-d="${ant}" aria-label="${nome} anterior">${ic('volta', 18)}</button><button class="q" data-a="ver" data-t="${aba}" data-d="${dep}" aria-label="${nome} seguinte" ${dep > hojeN() ? 'disabled' : ''}>${ic('seta', 18)}</button></div><div><p class="m mu">${o}</p><h1>${t}</h1></div></div>${abas()}</header>`;
+const kq = (v, t) => `<div><b class="kq">${v}</b><p class="s">${t}</p></div>`;
+const acerto = (p) => kq(p.q ? Math.round(p.a / p.q * 100) + '%' : '–', p.q ? `de acerto, a meta é ${E.meta}%` : 'sem questões');
+const barra = (p, c = 'var(--jade)', alta = '') => `<span class="t ${alta}"><i style="width:${Math.min(100, p * 100)}%;background:${c}"></i></span>`;
+const corDe = (id) => (cor(id) == null ? 'var(--mudo)' : `var(--c${+cor(id)})`);
+const certas = (p) => (p.q ? `${p.a} de ${pl(p.q, 'questão', 'questões')} ${p.a === 1 ? 'certa' : 'certas'}` : '');
+const VISTAS = {
+  dia(h) {
+    const p = periodo(E, h, h), g = progresso(E, h), md = periodo(E, 0, hojeN()).media, dif = p.min - md, L = E.registros.filter((r) => r.data === iso(h)), M = porMateria(E, h, h);
+    return `<main>${topo(data(h, { weekday: 'long' }).replace('-feira', '').replace(/^./, (x) => x.toUpperCase()) + ' · ' + (!p.min ? 'sem tempo registrado' : Math.abs(dif) < 5 ? 'na sua média' : `${hm(Math.abs(dif))} ${dif > 0 ? 'acima' : 'abaixo'} da sua média`), longa(h), h - 1, h + 1, 'Dia')}
+<div class="cols" style="--cols:minmax(0,1fr) minmax(0,1fr)"><div class="col"><section class="c" style="padding:24px"><div class="x"><p class="s">Tempo de foco</p><span class="m j">${p.min >= g.meta ? 'meta batida' : ''}</span></div><div style="white-space:nowrap;margin-bottom:14px"><span class="n g2">${hm(p.min)}</span><span class="de">de ${hm(g.meta)}</span></div>${barra(p.min / g.meta, undefined, 'alta')}<div class="kqs">${kq(p.aulas, p.aulas === 1 ? 'aula' : 'aulas')}${kq(p.q, p.q === 1 ? 'questão' : 'questões')}${acerto(p)}</div></section>
+${M.length ? `<section>${tit('Por matéria')}<div class="c l">${M.map((x) => `<div class="r" style="min-height:72px">${dot(cor(x.id))}<span class="g"><b>${esc(nome(x.id))}</b><br><span class="s">${[x.aulas ? pl(x.aulas, 'aula', 'aulas') : '', certas(x)].filter(Boolean).join(', ') || 'sem questões'}</span></span><span class="m">${x.min ? hm(x.min) : x.q ? Math.round(x.a / x.q * 100) + '%' : ''}</span></div>`).join('')}</div></section>` : ''}
+<button class="b xl fim" data-a="registrarEm" data-d="${h}">Registrar estudo neste dia</button></div>
+<section class="col" style="gap:0">${tit('O que você fez', L.length ? pl(L.length, 'registro', 'registros') : '')}<div class="c l">${L.map((r) => { const t = r.nota || r.top || (r.q ? pl(r.q, 'questão', 'questões') : 'Estudo'); return `<button class="r" data-a="historico" style="min-height:68px">${dot(cor(r.m))}<span class="g" style="padding:10px 0"><b>${esc(t.length > 90 ? t.slice(0, 90).trim() + '…' : t)}</b><br><span class="s">${esc(nome(r.m))}${r.q ? ', ' + certas(r) : ''}</span></span><span class="m" style="white-space:nowrap">${r.min ? hm(r.min) : r.q ? Math.round(r.a / r.q * 100) + '%' : ''}</span></button>`; }).join('') || '<p class="vazio">Nenhum registro neste dia.</p>'}</div></section></div></main>`;
+  },
+  semana(ref) {
+    const s = segunda(ref), f = s + 6, p = periodo(E, s, f), g = progresso(E, ref), ant = periodo(E, s - 7, s - 1), M = porMateria(E, s, f), dias = [0, 1, 2, 3, 4, 5, 6].map((k) => { const d = s + k; return { d, min: periodo(E, d, d).min, m: porMateria(E, d, d).filter((x) => x.min) }; });
+    const esc1 = Math.max(g.meta * 1.6, ...dias.map((x) => x.min)), mesmo = iso(s).slice(0, 7) === iso(f).slice(0, 7), maior = Math.max(1, ...M.map((x) => x.min));
+    return `<main>${topo('Semana · ' + (p.dias ? pl(p.dias, 'dia', 'dias') + ' com estudo' : 'sem tempo registrado'), mesmo ? +iso(s).slice(8) + ' a ' + longa(f) : curta(s) + ' a ' + curta(f), s - 7, s + 7, 'Semana')}
+<div class="cols" style="--cols:minmax(0,1.25fr) minmax(0,1fr)"><section class="c col" style="padding:24px;gap:0"><div class="x"><p class="s">Tempo de foco</p><span class="m mu">na anterior, ${hm(ant.min)}</span></div><div style="white-space:nowrap;margin-bottom:14px"><span class="n g2">${hm(p.min)}</span><span class="de">de ${hm(g.metaSemana)}</span></div>${barra(p.min / g.metaSemana, undefined, 'alta')}
+<div class="graf"><div class="area"><p class="s" style="bottom:${g.meta / esc1 * 100}%">meta ${hm(g.meta)}</p></div>${dias.map((x) => `<button data-a="ver" data-t="dia" data-d="${x.d}" ${x.d > hojeN() ? 'disabled' : ''} aria-label="${data(x.d, { weekday: 'long' })}, ${x.min ? hm(x.min) : 'sem estudo'}"><span class="area"><span class="pilha" style="height:${x.min / esc1 * 100}%">${x.min ? `<span class="m">${hm(x.min)}</span>` : ''}${x.m.map((y) => `<i style="flex:${y.min};background:${corDe(y.id)}"></i>`).join('') || '<i class="nada"></i>'}</span></span><span class="s">${data(x.d, { weekday: 'short' }).replace('.', '')}</span><span class="m mu">${+iso(x.d).slice(8)}</span></button>`).join('')}</div></section>
+<div class="col"><section class="c kqs solto">${kq(hm(p.media), 'por dia de estudo')}${kq(p.q, p.q === 1 ? 'questão' : 'questões')}${acerto(p)}</section>
+<section class="col enche" style="gap:0">${tit('Por matéria', 'tempo')}<div class="c l enche col" style="gap:0">${M.map((x) => `<div class="r" style="flex:1;min-height:60px;max-height:96px">${dot(cor(x.id))}<span class="g" style="display:flex;flex-direction:column;gap:8px"><span class="x"><span>${esc(nome(x.id))} <span class="s mu" style="margin-left:4px">${x.id === 'rev' && !x.q ? '' : x.q ? pl(x.q, 'questão', 'questões') : 'sem questões'}</span></span><span class="m" style="white-space:nowrap">${x.min ? hm(x.min) : '–'}</span></span>${barra(x.min / maior, corDe(x.id))}</span></div>`).join('') || '<p class="vazio">Nenhum registro nesta semana.</p>'}</div></section></div></div></main>`;
+  },
+  mes(ref) {
+    const h = hojeN(), a = primeiro(ref), prox = primeiro(a + 31), f = prox - 1, p = periodo(E, a, f), g = progresso(E, ref), dias = Array.from({ length: prox - a }, (_, k) => ({ d: a + k, min: periodo(E, a + k, a + k).min })), melhor = dias.reduce((x, y) => (y.min > x.min ? y : x)), bateu = dias.filter((x) => x.min >= g.meta).length;
+    const comeco = E.registros.length ? Math.min(...E.registros.map((r) => dn(r.data))) : h, sem = []; for (let s = segunda(a); s <= Math.min(f, h); s += 7) if (s + 6 >= comeco || s === segunda(h)) sem.push(s);
+    const leg = (c, t) => `<span><i style="background:${c}"></i>${t}</span>`;
+    return `<main>${topo('Mês · ' + (p.dias ? pl(p.dias, 'dia', 'dias') + ' com estudo' : 'sem tempo registrado'), data(a, { month: 'long', year: 'numeric' }).replace(/^./, (x) => x.toUpperCase()), primeiro(a - 1), prox, 'Mês')}
+<div class="cols" style="--cols:minmax(0,1.35fr) minmax(0,1fr)"><section class="c col" style="gap:10px"><div class="cal nomes">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map((x) => `<span class="s">${x}</span>`).join('')}</div><div class="cal enche">${'<span></span>'.repeat(a - segunda(a))}${dias.map((x) => `<button data-a="ver" data-t="dia" data-d="${x.d}" class="${x.d > h ? 'futuro' : x.min >= g.meta ? 'bateu' : x.min ? 'fez' : ''}${x.d === h ? ' agora' : ''}" ${x.d > h ? 'disabled' : ''} aria-label="${longa(x.d)}, ${x.min ? hm(x.min) : 'sem estudo'}"><span class="m">${+iso(x.d).slice(8)}</span><b>${x.min ? hm(x.min) : ''}</b></button>`).join('')}</div><div class="s leg">${leg('var(--jade)', 'meta batida' + (bateu ? ', ' + pl(bateu, 'dia', 'dias') : ''))}${leg('var(--jadebg)', 'estudou')}${leg('var(--alto)', 'sem estudo')}</div></section>
+<div class="col"><section class="c" style="padding:24px"><p class="s">Tempo de foco no mês</p><span class="n g2">${hm(p.min)}</span><div class="kqs">${kq(melhor.min ? curta(melhor.d) : '–', melhor.min ? 'melhor dia, ' + hm(melhor.min) : 'melhor dia')}${kq(p.dias ? hm(p.media) : '–', 'por dia de estudo')}${kq(p.q, p.q === 1 ? 'questão' : 'questões')}${acerto(p)}</div></section>
+<section class="col enche" style="gap:0">${tit('Semana a semana')}<div class="c l enche col" style="gap:0">${sem.map((s) => { const x = periodo(E, s, s + 6).min; return `<button class="r" data-a="ver" data-t="semana" data-d="${s + 6}" style="flex:1;min-height:60px;max-height:96px"><span class="g" style="display:flex;flex-direction:column;gap:8px"><span class="x"><span>${+iso(s).slice(8)} a ${+iso(s + 6).slice(8)}${s === segunda(h) ? ', a atual' : ''}</span><span class="m">${hm(x)} <span class="mu">/ ${hm(g.metaSemana)}</span></span></span>${barra(x / g.metaSemana)}</span>${SETA}</button>`; }).join('')}</div></section></div></div></main>`;
+  },
+};
+
 const TELAS = {
   inicio() {
-    const h = hojeN(), l = doDia(), c = E.ciclo, dias = E.prova.data ? dn(E.prova.data) - h : null, v = vencidas(E, h).length, pts = pontos(E), n = numeros(E);
+    const h = hojeN(), l = doDia(), c = E.ciclo, dias = E.prova.data ? dn(E.prova.data) - h : null, pts = pontos(E), g = progresso(E, h), t = g.hoje, f = faltam(), rev = l.some((x) => x.rev);
     sel = Math.min(sel, Math.max(0, l.length - 1));
     const s = E.sessao;
-    return menu('inicio') + `<main>${cab(data(h, { weekday: 'long' }).replace('-feira', '').replace(/^./, (x) => x.toUpperCase()) + ' · volta ' + c.volta + ' do ciclo', longa(h), '<button class="b" data-a="registrar">Registrar estudo</button>')}
+    return menu('inicio') + `<main>${cab(data(h, { weekday: 'long' }).replace('-feira', '').replace(/^./, (x) => x.toUpperCase()) + (dias == null || dias < 0 ? ' · volta ' + c.volta + ' do ciclo' : ' · ' + (dias ? pl(dias, 'dia', 'dias') + ' até o ' : 'é hoje o ') + esc(E.prova.nome)), longa(h), '<button class="b" data-a="registrar">Registrar estudo</button>')}
 <div class="cols" style="--cols:minmax(0,1.12fr) minmax(0,1fr)"><div class="col">
 ${s ? `<button class="c r" data-a="retomar" style="min-height:72px">${dot(cor(s.m))}<span class="g"><b>Sessão aberta: ${esc(s.t)}</b><br><span class="s" id="mini"></span></span>${SETA}</button>` : ''}
-<button class="c" data-a="ir" data-t="ciclo"><p class="s">Feito nesta volta</p><div class="x" style="align-items:flex-end"><span><span class="n">${c.feitas}</span><span class="de">de ${c.ordem.length}</span></span>${dias == null ? '' : `<span style="text-align:right"><span class="m j">${dias > 0 ? pl(dias, 'dia', 'dias') : dias === 0 ? 'É hoje' : 'Já passou'}</span><br><span class="s">${dias > 0 ? 'até o ' : ''}${esc(E.prova.nome)}${dias > 0 ? ' de ' + curta(dn(E.prova.data)) : ''}</span></span>`}</div><div class="fila">${c.ordem.map((id, i) => `<span><i${i < c.feitas ? ' class="on"' : ''}></i>${dot(cor(id))}</span>`).join('')}</div></button>
-<section>${tit('Próximas sessões', '1 h cada')}<div class="c l">${l.map((x, i) => `<button class="r${i === sel ? ' sel' : ''}" style="min-height:76px" data-a="sel" data-i="${i}" aria-pressed="${i === sel}">${dot(x.rev ? null : x.m.cor)}<span class="g"><b>${x.rev ? 'Revisões vencidas' : esc(x.m.nome)}</b><br><span class="s">${esc(x.rev ? x.rev.map((r) => r.assunto).slice(0, 3).join(', ') : x.agora.t)}</span></span><span class="m mu">${i + 1}</span></button>`).join('')}</div></section>
-<div class="c l fim"><button class="r" data-a="revisoes"><span class="mu">${ic('revisao')}</span><span class="g">Revisões vencidas</span><span class="m">${v}</span>${SETA}</button><button class="r" data-a="ir" data-t="ciclo"><span class="mu">${ic('ciclo')}</span><span class="g">Aulas na fila</span><span class="m">${n.total - n.aulas}</span>${SETA}</button></div>
+<button class="c" data-a="ver" data-t="dia" aria-label="Hoje, ${hm(t.min)} de ${hm(g.meta)}. Ver o dia"><span class="x" style="align-items:flex-end"><span><span class="s" style="display:block">Hoje</span><span style="white-space:nowrap"><span class="n">${hm(t.min)}</span><span class="de">de ${hm(g.meta)}</span></span></span><span class="sete">${g.dias.map((x) => `<span${x.d === h ? ' class="on"' : ''}><i><i style="height:${Math.min(100, x.min / g.meta * 100)}%"></i></i>${x.d === h ? 'hoje' : data(x.d, { weekday: 'short' }).replace('.', '')}</span>`).join('')}</span></span><span class="t alta" style="margin-top:14px"><i class="v1" style="width:${Math.min(100, t.min / g.meta * 100)}%"></i></span><span class="x s" style="margin-top:12px"><span>${t.sessoes} de ${pl(E.porDia, 'sessão', 'sessões')}</span><span>${pl(t.aulas, 'aula', 'aulas')}</span><span>${t.q ? pl(t.q, 'questão', 'questões') + ', ' + Math.round(t.a / t.q * 100) + '% de acerto' : 'sem questões'}</span></span></button>
+<section>${tit(f ? 'Faltam hoje' : 'Meta de hoje feita. Próximas sessões', f ? pl(f, 'sessão', 'sessões') + (rev ? ' e a revisão' : '') : '')}<div class="c l">${l.map((x, i) => `<button class="r${i === sel ? ' sel' : ''}" style="min-height:68px" data-a="sel" data-i="${i}" aria-pressed="${i === sel}">${dot(x.rev ? null : x.m.cor)}<span class="g"><b>${x.rev ? 'Revisões vencidas' : esc(x.m.nome)}</b><br><span class="s">${esc(x.rev ? x.rev.map((r) => r.assunto).slice(0, 3).join(', ') : x.agora.t)}</span></span><span class="m mu">${i + 1}</span></button>`).join('')}</div></section>
+<div class="c l fim"><button class="r linha" data-a="ir" data-t="ciclo"><span class="x"><span>Volta ${c.volta} do ciclo</span><span class="m">${c.feitas} <span class="mu">/ ${c.ordem.length}</span></span></span><span class="volta">${c.ordem.map((_, i) => `<i${i < c.feitas ? ' class="on"' : ''}></i>`).join('')}</span></button>
+<button class="r linha" data-a="ver" data-t="semana"><span class="x"><span>Esta semana</span><span class="m">${hm(g.semana.min)} <span class="mu">/ ${hm(g.metaSemana)}</span></span></span><span class="t alta"><i class="v1" style="width:${Math.min(100, g.semana.min / g.metaSemana * 100)}%"></i></span></button>
+<button class="r" data-a="ver" data-t="mes"><span class="g">${data(h, { month: 'long' }).replace(/^./, (x) => x.toUpperCase())} <span class="s mu" style="margin-left:4px">${g.mes.dias ? `${pl(g.mes.dias, 'dia', 'dias')}, média de ${hm(g.mes.media)}` : 'nenhum estudo ainda'}</span></span><span class="m">${hm(g.mes.min)}</span></button></div>
 </div><div class="col">${previa(l[sel])}
 <section>${tit('Pontos a ganhar', num(soma(pts, (p) => p.g)) + ' / ' + num(soma(pts, (p) => p.m.peso)))}<button class="c col" data-a="ir" data-t="numeros" style="width:100%;gap:18px;align-items:stretch">${pts.slice(0, 3).map((p, i) => `<span style="display:flex;flex-direction:column;gap:8px"><span class="x"><span style="display:flex;align-items:center;gap:10px">${dot(p.m.cor)}${esc(p.m.nome)}</span><span class="m">${p.g} <span class="mu">/ ${p.m.peso}</span></span></span><span class="t"><i${i ? '' : ' class="v1"'} style="width:${p.falta / p.m.peso * 100}%"></i></span></span>`).join('')}</button></section></div></div></main>`;
   },
@@ -116,11 +160,12 @@ ${L.map((x, i) => { const a = i / n * 2 * Math.PI - Math.PI / 2; return `<button
 
   /* ---------- números ---------- */
   numeros() {
+    if (VISTAS[aba]) return menu('numeros') + VISTAS[aba](ref ?? hojeN());
     const pts = pontos(E), n = numeros(E), max = Math.max(...pts.map((p) => p.m.peso)), f = E.cartoes;
     if (!pts.some((p) => p.m.id === matSel)) matSel = pts[0].m.id;
     const p = pts.find((x) => x.m.id === matSel), [frase, bt] = conselho(p, max);
     const kp = (v, t) => `<div><b style="font-size:26px;line-height:32px;letter-spacing:-.4px;white-space:nowrap">${v}</b><p class="s">${t}</p></div>`;
-    return menu('numeros') + `<main>${cab('Peso da prova de 2021 e o seu acerto', 'Pontos a ganhar')}
+    return menu('numeros') + `<main>${cab('Peso da prova de 2021 e o seu acerto', 'Pontos a ganhar', abas())}
 <div class="cols" style="--cols:minmax(0,1.25fr) minmax(0,1fr)"><section class="c l" aria-label="Matérias" style="display:flex;flex-direction:column">${pts.map((x) => { const on = x === p; return `<button class="r${on ? ' sel' : ''}" data-a="mat" data-id="${x.m.id}" aria-pressed="${on}" style="flex:1;min-height:68px;padding:0 20px">${dot(x.m.cor)}<span class="g" style="display:flex;flex-direction:column;gap:10px"><span class="x"><b>${esc(x.m.nome)}</b><span class="m">${x.g} <span class="mu">/ ${x.m.peso}</span></span></span><span class="t" style="width:${x.m.peso / max * 100}%"><i${on ? ' class="v1"' : ''} style="width:${x.falta / x.m.peso * 100}%"></i></span></span></button>`; }).join('')}</section>
 <section class="c col" style="justify-content:space-between;padding:24px"><div><p class="s" style="display:flex;align-items:center;gap:8px">${dot(p.m.cor)}${esc(p.m.nome)}</p><div style="margin-top:8px"><span class="n gg">${p.g}</span><span class="de">de ${p.m.peso} pontos</span></div></div><p style="font-size:17px;line-height:25px">${frase}</p><button class="b p xl" data-a="conselho" data-k="${bt[1]}" data-id="${p.m.id}">${bt[0]}</button></section></div>
 <div class="cols" style="--cols:minmax(0,1.6fr) minmax(0,1fr);flex:none"><section>${tit('Estudo', 'toque para ver os registros')}<button class="c quatro" data-a="historico" style="width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px">${kp(n.q ? Math.round(n.a / n.q * 100) + '%' : '–', 'de acerto em ' + pl(n.q, 'questão', 'questões'))}${kp(num(n.min / 60, 1) + ' h', 'em ' + pl(n.dias, 'dia', 'dias') + ' de estudo')}${kp(n.aulas + ' / ' + n.total, 'aulas feitas')}${kp(n.disc, 'discursivas')}</button></section>
@@ -281,7 +326,7 @@ const FOLHAS = {
 <section>${tit('Backup')}<div class="c l"><button class="r" data-a="exportar" data-k="salvar"><span class="mu">${ic('baixa')}</span><span class="g">Salvar arquivo no tablet</span>${SETA}</button><button class="r" data-a="exportar" data-k="compartilhar"><span class="mu">${ic('sobe')}</span><span class="g">Enviar para o Drive ou outro app</span>${SETA}</button><button class="r" data-a="importar"><span class="mu">${ic('dia')}</span><span class="g">Importar arquivo</span>${SETA}</button></div><p class="s" style="margin:10px 4px 0">O arquivo leva aulas, registros, revisões e as folhas escritas à mão. Os PDFs não entram.</p></section>`,
   revisoes: () => { const h = hojeN(), v = vencidas(E, h), d = E.revisoes.filter((r) => r.prox && dn(r.prox) > h).sort((a, b) => dn(a.prox) - dn(b.prox)).slice(0, 12); const li = (r, b) => `<div class="r">${dot(cor(r.m))}<span class="g"><b>${esc(r.assunto)}</b><br><span class="s">${esc(nome(r.m))}, ${r.feitas + 1}ª revisão, ${curta(dn(r.prox))}</span></span>${b}</div>`;
     return `<div class="x"><h2>Revisões</h2>${FECHA}</div><section>${tit('Vencidas', v.length)}<div class="c l">${v.length ? v.map((r) => li(r, `<button class="b" data-a="revisei" data-id="${esc(r.id)}">Já revisei</button>`)).join('') : '<p class="vazio">Nada vencido hoje.</p>'}</div></section>${d.length ? `<section>${tit('Próximas')}<div class="c l">${d.map((r) => li(r, '')).join('')}</div></section>` : ''}`; },
-  historico: () => `<div class="x"><h2>Registros</h2>${FECHA}</div><div class="c l">${[...E.registros].map((r, i) => [r, i]).sort((a, b) => dn(b[0].data) - dn(a[0].data) || b[1] - a[1]).map(([r]) => `<div class="r" style="padding-right:4px">${dot(cor(r.m))}<span class="g"><b>${esc(nome(r.m))}</b> <span class="m mu">${curta(dn(r.data))}</span><br><span class="s">${[r.min ? r.min + ' min' : '', r.q ? `${r.a} de ${pl(r.q, 'questão', 'questões')}` : '', r.nota ? esc(r.nota.length > 140 ? r.nota.slice(0, 140).trim() + '…' : r.nota) : ''].filter(Boolean).join(', ') || 'Sem números'}</span></span><button class="icb" data-a="apagar" data-id="${esc(r.id)}" aria-label="Apagar registro">${ic('lixo')}</button></div>`).join('') || '<p class="vazio">Nenhum registro ainda.</p>'}</div>`,
+  historico: () => `<div class="x"><h2 class="g">Registros</h2><button class="b" data-a="revisoes">Revisões</button>${FECHA}</div><div class="c l">${[...E.registros].map((r, i) => [r, i]).sort((a, b) => dn(b[0].data) - dn(a[0].data) || b[1] - a[1]).map(([r]) => `<div class="r" style="padding-right:4px">${dot(cor(r.m))}<span class="g"><b>${esc(nome(r.m))}</b> <span class="m mu">${curta(dn(r.data))}</span><br><span class="s">${[r.min ? r.min + ' min' : '', r.q ? `${r.a} de ${pl(r.q, 'questão', 'questões')}` : '', r.nota ? esc(r.nota.length > 140 ? r.nota.slice(0, 140).trim() + '…' : r.nota) : ''].filter(Boolean).join(', ') || 'Sem números'}</span></span><button class="icb" data-a="apagar" data-id="${esc(r.id)}" aria-label="Apagar registro">${ic('lixo')}</button></div>`).join('') || '<p class="vazio">Nenhum registro ainda.</p>'}</div>`,
   fila: () => { const m = materia(E, folhaAberta[1]); return `<div class="x"><h2 style="display:flex;align-items:center;gap:10px">${dot(m.cor)}${esc(m.nome)}</h2>${FECHA}</div><section>${tit('Aulas, na ordem', m.fila.filter((a) => a.ok).length + ' / ' + m.fila.length)}<div class="c l">${m.fila.map((a, i) => `<button class="r" data-a="aulaOk" data-i="${i}" aria-pressed="${!!a.ok}"><span class="ck${a.ok ? ' on' : ''}">${ic('ok', 14)}</span><span class="g">${esc(a.t)}</span></button>`).join('') || '<p class="vazio">Nenhuma aula na fila.</p>'}</div></section><section>${tit('Acrescentar aulas, uma por linha')}<textarea id="novas" placeholder="Atos administrativos, aula 1 de 10"></textarea><button class="b p" data-a="novas" style="margin-top:8px;width:100%">Acrescentar no fim da fila</button></section>`; },
   confirma: () => `<h2>${folhaAberta[1]}</h2><p>${folhaAberta[2]}</p><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><button class="b xl" data-a="fecha">Cancelar</button><button class="b xl er" data-a="sim">${folhaAberta[3]}</button></div>`,
 };
@@ -346,7 +391,8 @@ const mostraR = () => { mostra(); pct(); };
 const troca = (l, x) => { const i = l.indexOf(x); if (i < 0) l.push(x); else l.splice(i, 1); };
 
 const A = {
-  ir: (d) => { roda = null; mostra(d.t); },
+  ir: (d) => { roda = null; aba = 'prova'; ref = null; mostra(d.t); },
+  ver: (d) => { aba = d.t; if (d.d) ref = +d.d >= hojeN() ? null : +d.d; const m = document.querySelector('main'); if (m) m.scrollTop = 0; mostra('numeros'); },
   voltar: () => volta(),
   sel: (d) => { sel = +d.i; mostra(); },
   comecar: () => comeca(doDia()[sel]),
@@ -393,6 +439,7 @@ const A = {
   trocarPdf: (d) => nat?.trocarPdf(d.k),
   gran: () => (nat ? nat.abrirGran() : avisa('O Gran abre no app instalado.')),
   // registrar
+  registrarEm: (d) => { A.registrar(); if (R) { R.dia = +d.d; mostraR(); } },
   registrar: () => { if (E.sessao) { mostra('sessao'); return avisa('Há uma sessão aberta. Toque em Terminar para registrar.'); } R = novoR(doDia()[0]?.id || E.materias[0].id); mostra('registrar'); pct(); },
   regMat: (d) => { R.m = d.id; R.aulas = []; R.revs = []; R.top = ''; mostraR(); },
   aula: (d) => { troca(R.aulas, +d.i); R.aulas.sort((a, b) => a - b); mostraR(); },
@@ -405,7 +452,7 @@ const A = {
     const s = R.sessao ? E.sessao : null, m = materia(E, R.m), a = assunto(), r = R;
     comVolta('Estudo registrado.', () => {
       const aulas = r.aulas.map((i) => m.fila[i].t);
-      E.registros.push({ id: Date.now().toString(36), data: iso(r.dia), m: r.m, min: r.min, q: r.q, a: r.a, top: a, nota: r.m === 'rev' ? r.revs.map((x) => E.revisoes.find((y) => y.id === x)?.assunto).join(', ') : aulas.join(', ') || a || (s ? s.t : ''), ...(s?.redacao && /discursiva/i.test(s.t) ? { discursiva: true } : {}) });
+      E.registros.push({ id: Date.now().toString(36), data: iso(r.dia), m: r.m, min: r.min, q: r.q, a: r.a, top: a, aulas: aulas.length, ...(s?.ciclo ? { ciclo: true } : {}), nota: r.m === 'rev' ? r.revs.map((x) => E.revisoes.find((y) => y.id === x)?.assunto).join(', ') : aulas.join(', ') || a || (s ? s.t : ''), ...(s?.redacao && /discursiva/i.test(s.t) ? { discursiva: true } : {}) });
       r.aulas.forEach((i) => { m.fila[i].ok = true; });
       if (a) agendar(E, r.m, a, r.dia);
       r.revs.forEach((x) => revisou(E.revisoes.find((y) => y.id === x), r.dia));
