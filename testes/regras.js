@@ -15,11 +15,21 @@ t.deepEqual(e.ciclo.ordem.slice(0, 3), feitas); t.equal(e.ciclo.ordem.length, 16
 adm.volta = 0; N.refazerVolta(e); t.equal(e.ciclo.ordem.filter((x) => x === 'adm').length, feitas.filter((x) => x === 'adm').length); // o que já foi feito fica
 e.ciclo.feitas = e.ciclo.ordem.length; N.fecharVolta(e); t.equal(e.ciclo.volta, 2); t.equal(e.ciclo.feitas, 0); t.ok(!e.ciclo.ordem.includes('adm'));
 
-// revisões: 7, 15, 30 e 60 dias; o assunto não entra duas vezes
-e = N.novo(); const d = N.dn('2027-01-01'), r = N.agendar(e, 'adm', 'X', d);
-t.equal(r.prox, '2027-01-08'); t.equal(N.agendar(e, 'adm', 'X', d + 3), r); t.equal(e.revisoes.length, 1);
-t.equal(N.vencidas(e, d + 6).length, 0); t.equal(N.vencidas(e, d + 7).length, 1);
-N.revisou(r, d + 7); t.equal(r.prox, '2027-01-16'); N.revisou(r, d + 15); t.equal(r.prox, '2027-01-31'); N.revisou(r, d + 30); t.equal(r.prox, '2027-03-02'); N.revisou(r, d + 60); t.equal(r.prox, null);
+// revisões: 3, 7, 15, 30 e 60 dias depois da aula; a mesma aula não entra duas vezes
+e = N.novo(); const d = N.dn('2026-12-29'), r = N.agendar(e, 'adm', 'X, aula 1 de 9', d, { top: 'X', pc: 67 });
+t.equal(r.prox, '2027-01-01'); t.equal(N.agendar(e, 'adm', 'X, aula 1 de 9', d + 3, { top: 'X' }), r); t.equal(N.agendar(e, 'adm', 'X', d), r); t.equal(e.revisoes.length, 1); t.equal(r.pc, 67);
+t.equal(N.vencidas(e, d + 2).length, 0); t.equal(N.vencidas(e, d + 3).length, 1);
+t.deepEqual(N.caminho(N.grupos(e, d)[0]).map((x) => N.iso(x.d)), ['2027-01-01', '2027-01-05', '2027-01-13', '2027-01-28', '2027-02-27']);
+N.revisou(r, d + 3, 50); t.deepEqual([r.prox, r.feitas, r.pc], ['2027-01-04', 0, 50]); // abaixo da meta: de novo em 3 dias
+N.revisou(r, d + 6, 60); t.deepEqual([r.prox, r.feitas], [N.iso(d + 10), 1]); N.revisou(r, d + 10); t.equal(r.prox, N.iso(d + 18)); N.revisou(r, d + 18, 90); t.equal(r.prox, N.iso(d + 33)); N.revisou(r, d + 33); N.revisou(r, d + 63); t.equal(r.prox, null); t.equal(r.feitas, 5); t.equal(N.grupos(e, d).length, 0);
+// aulas do mesmo tópico no mesmo dia, ou já atrasadas, viram uma revisão só
+e = N.novo(); [[1, d], [2, d], [3, d], [4, d + 1], [6, d + 1]].forEach(([n, x]) => N.agendar(e, 'adm', `X, aula ${n} de 9`, x, { top: 'X' })); N.agendar(e, 'port', 'X', d);
+t.deepEqual(N.grupos(e, d).map((g) => [g.t, g.d - d]), [['X, aulas 1 a 3', 3], ['X', 3], ['X, aulas 4 e 6', 4]]); t.deepEqual(N.grupos(e, d + 9).map((g) => [g.t, g.ids.length, g.d - d]), [['X, aulas 1, 2, 3, 4 e 6', 5, 9], ['X', 1, 9]]);
+t.equal(N.tituloAulas('Lei', ['Lei, arts. 1º a 35']), 'Lei, arts. 1º a 35'); t.equal(N.tituloAulas('Lei', ['Lei, a', 'Lei, b']), 'Lei, 2 partes');
+// dados antigos: cada aula feita ganha a sua revisão, contada do dia do registro; o tópico sem aula feita fica
+e = N.novo(); delete e.porAula; N.materia(e, 'adm').fila = [1, 2, 3, 4].map((n) => ({ t: `X, aula ${n} de 9`, top: 'X', ok: n < 4 }));
+e.registros = [{ data: '2026-12-17', m: 'adm', nota: 'Aula 1 de Administração' }, { data: '2026-12-18', m: 'adm', nota: 'noite: aulas 2 e 3 de X' }]; e.revisoes = [{ id: 'adm|X', m: 'adm', assunto: 'X', feitas: 0, prox: '2026-12-25' }, { id: 'port|Y', m: 'port', assunto: 'Y', feitas: 0, prox: '2026-12-25' }];
+e = N.validar(e); t.deepEqual(e.revisoes.map((x) => [x.assunto, x.prox]), [['Y', '2026-12-25'], ['X, aula 1 de 9', '2026-12-20'], ['X, aula 2 de 9', '2026-12-21'], ['X, aula 3 de 9', '2026-12-21']]); t.equal(N.validar(e).revisoes.length, 4);
 
 // Pomodoro 25/5 duas vezes: conta só o foco, mesmo com a tela apagada o tempo todo
 let p = { foco: 0 }; N.zerar(p, 0); N.ligar(p, 0);

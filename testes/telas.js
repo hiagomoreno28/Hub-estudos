@@ -60,7 +60,7 @@ const sv = http.createServer((q, r) => { const f = path.join(raiz, q.url === '/'
   const antes = await estado(p); await bt(p, 'Salvar'); let e = await estado(p);
   assert.equal(e.ciclo.feitas, 1); assert.equal(e.sessao, null); assert.equal(e.registros.length, antes.registros.length + 1);
   assert.deepEqual([e.registros.at(-1).min, e.registros.at(-1).q, e.registros.at(-1).a], [50, 15, 10]);
-  if (arq) { assert.ok(e.materias[0].fila[6].ok); assert.equal(e.revisoes.at(-1).prox, '2027-01-04'); }
+  if (arq) { assert.ok(e.materias[0].fila[6].ok); assert.deepEqual([e.revisoes.at(-1).assunto, e.revisoes.at(-1).prox, e.revisoes.at(-1).pc], ['Modelos e reformas, aula 7 de 7', '2026-12-31', 67]); }
   await foto(p, '5-depois');
   await bt(p, 'Desfazer'); assert.deepEqual((await estado(p)).registros.length, antes.registros.length); assert.ok((await estado(p)).sessao); // desfazer devolve a sessão
   await p.click('text=Sessão aberta'); await bt(p, 'Terminar'); await bt(p, 'Descartar'); await foto(p, '6-descartar'); await p.click('.papel .er'); assert.equal((await estado(p)).sessao, null); assert.equal((await estado(p)).ciclo.feitas, 0);
@@ -76,7 +76,20 @@ const sv = http.createServer((q, r) => { const f = path.join(raiz, q.url === '/'
   await p.click('nav >> text=Números'); await foto(p, '9-numeros'); await p.click('main >> text=Português'); await p.click('text=toque para ver >> xpath=../../button'); await foto(p, '10-registros');
   const nR = (await estado(p)).registros.length; await p.click('[aria-label="Apagar registro"] >> nth=0'); assert.equal((await estado(p)).registros.length, nR - 1); await bt(p, 'Desfazer'); assert.equal((await estado(p)).registros.length, nR); await p.click('[aria-label=Fechar]');
   await p.click('nav >> text=Início');
-  if (arq) { await p.click('button.r:has-text("Revisões vencidas")'); await bt(p, 'Ver assuntos'); await foto(p, '11-revisoes'); await p.click('text=Já revisei >> nth=0'); assert.equal((await estado(p)).revisoes.filter((r) => r.feitas).length, 1); await p.click('[aria-label=Fechar]'); }
+  if (arq) {
+    await p.click('button.r:has-text("Revisões de hoje")'); await foto(p, '11-inicio-rev'); await bt(p, 'Ver todas'); await foto(p, '11-revisoes');
+    // abaixo da meta: a mesma revisão em 3 dias; na meta: o próximo intervalo; as aulas do grupo andam juntas
+    const grupo = async () => { await p.click('button.r:has-text("Direitos fundamentais")'); await bt(p, 'Revisar agora'); await foto(p, '11-sessao-rev'); await p.click('#ligar'); await p.clock.fastForward(12 * 60000); await bt(p, 'Terminar'); assert.equal(await p.textContent('#v-min'), '12'); for (let i = 0; i < 10; i++) await p.click('[aria-label="Mais questões"]'); };
+    const consts = async () => (await estado(p)).revisoes.filter((r) => r.m === 'const').map((r) => [r.prox, r.feitas]);
+    await grupo(); for (let i = 0; i < 5; i++) await p.click('[aria-label="Mais acertos"]'); await foto(p, '11-resultado'); assert.match(await p.textContent('#datas'), /Em 3 dias.*31 de dezembro.*abaixo da meta/);
+    await p.click('[aria-label="Mais acertos"]'); assert.match(await p.textContent('#datas'), /Em 4 dias.*1 de janeiro/); await p.click('[aria-label="Menos acertos"]');
+    await bt(p, 'Salvar'); assert.deepEqual(await consts(), Array(5).fill(['2026-12-31', 0])); let u = (await estado(p)).registros.at(-1); assert.deepEqual([u.m, u.q, u.a, u.min, u.nota], ['rev', 10, 5, 12, 'Direitos fundamentais, aulas 1 a 5']); await foto(p, '11-revisoes-depois');
+    await bt(p, 'Desfazer'); assert.equal((await consts())[0][0], '2026-12-20'); await bt(p, 'Início'); await p.click('text=Sessão aberta'); await bt(p, 'Terminar'); await bt(p, 'Descartar'); await p.click('.papel .er');
+    await p.click('nav >> text=Revisões'); await p.click('button.r:has-text("Direitos fundamentais")'); await bt(p, 'Já revisei'); assert.deepEqual(await consts(), Array(5).fill(['2027-01-01', 1])); assert.match(await p.textContent('#aviso'), /A próxima é sex 01\/01/);
+    await p.click('nav >> text=Ciclo'); await p.click('[aria-label="Aulas de Direito Constitucional"]'); assert.match(await p.textContent('.papel'), /aula 1 de 142ª revisão em 01\/01/); await foto(p, '11-aulas');
+    await p.click('.papel >> text=Direitos fundamentais, aula 6 de 14'); assert.equal((await estado(p)).revisoes.at(-1).prox, '2026-12-31'); await p.click('.papel >> text=Direitos fundamentais, aula 6 de 14'); assert.equal((await consts()).length, 5); await p.click('[aria-label=Fechar]'); await p.click('nav >> text=Início');
+    await bt(p, 'Registrar estudo'); await p.click('.chip >> text=/^Revisão$/'); await p.click('.chip >> text=Hífen >> nth=0'); await foto(p, '11-registrar-rev'); await p.evaluate(() => nativo.voltar());
+  }
 
   // progresso: do Início para o dia, a semana e o mês, e de um para o outro
   await p.click('nav >> text=Início'); await p.click('button[aria-label^="Hoje,"]'); assert.match(await p.textContent('h1'), /28 de dezembro/); assert.ok(await p.locator('[aria-label="Dia seguinte"]').isDisabled()); await foto(p, '16-dia');
@@ -104,8 +117,9 @@ const sv = http.createServer((q, r) => { const f = path.join(raiz, q.url === '/'
   // tablet em pé e tela dividida
   for (const [n, w, h] of [['baixa', 1280, 740], ['em-pe', 880, 1330], ['dividida', 700, 808], ['cel', 379, 740], ['cel-estreito', 340, 640], ['cel-largo', 430, 850], ['cel-deitado', 820, 360]]) {
     await p.setViewportSize({ width: w, height: h });
-    for (const t of ['Início', 'Ciclo', 'Números']) { await p.click('nav >> text=' + t); await foto(p, `16-${n}-${t.normalize('NFD').replace(/[^a-z]/gi, '')}`); }
+    for (const t of ['Início', 'Ciclo', 'Revisões', 'Números']) { await p.click('nav >> text=' + t); await foto(p, `16-${n}-${t.normalize('NFD').replace(/[^a-z]/gi, '')}`); }
     for (const t of ['Dia', 'Semana', 'Mês']) { await p.click('nav >> text=Números'); await bt(p, t, '.abas'); if (arq && t === 'Semana') for (let i = 0; i < 2; i++) await p.click('[aria-label="Semana anterior"]'); await foto(p, `16-${n}-${t[0]}`); }
+    if (arq) { await p.click('nav >> text=Revisões'); await p.click('button.r:has-text("Direitos fundamentais")'); await foto(p, `16-${n}-rev`); await bt(p, 'Revisar agora', w > 1000 ? 'body' : '.papel'); await bt(p, 'Terminar'); await foto(p, `16-${n}-resultado`); await bt(p, 'Descartar'); await p.click('.papel .er'); }
     await p.click('nav >> text=Início'); await p.click('section[aria-label^=Prévia] >> text=Começar'); await foto(p, `16-${n}-sessao`); await bt(p, 'Terminar'); await foto(p, `16-${n}-registrar`); { const b = await p.locator('[data-a=salvar]').boundingBox(); assert.ok(n !== 'baixa' || b.y + b.height <= h, 'Salvar à vista'); } await bt(p, 'Descartar'); await p.click('.papel .er');
   }
   assert.deepEqual(erros, []); assert.deepEqual(cobertos, []); console.log('telas ok'); await b.close(); sv.close();

@@ -68,9 +68,10 @@ toca('^Terminar'); acha('Números da sessão'); foto('10-registrar'); toca('^Sal
 confere('avisos cancelados', len(re.findall(r'(?:RTC_WAKEUP|RTC) #\d+: Alarm\{[^}]*' + re.escape(PK), adb('shell', 'dumpsys', 'alarm'))) == 0)
 
 toca('^Hoje,'); acha('O que você fez'); time.sleep(1); foto('10b-dia'); toca('=Semana'); acha('por dia de estudo'); time.sleep(1); foto('10c-semana'); toca('=Mês'); acha('Semana a semana'); time.sleep(1); foto('10d-mes')
+toca('^Revisões'); acha('Atos, aula 1'); acha('Atos, aula 2'); time.sleep(1); foto('10e-revisoes')
 toca('^Ciclo'); acha('Sessões por volta'); foto('11-ciclo'); toca('^Números'); acha('Pontos a ganhar'); foto('12-numeros')
 # a mesma tela na largura de um celular
-adb('shell', 'wm size 1080x2340; wm density 456'); time.sleep(4); foto('12b-celular-numeros'); toca('=Semana'); acha('por dia de estudo'); time.sleep(1); foto('12c-celular-semana'); toca('=Mês'); time.sleep(2); foto('12d-celular-mes'); toca('^Início'); acha('Faltam hoje'); time.sleep(1); foto('12e-celular-inicio')
+adb('shell', 'wm size 1080x2340; wm density 456'); time.sleep(4); foto('12b-celular-numeros'); toca('=Semana'); acha('por dia de estudo'); time.sleep(1); foto('12c-celular-semana'); toca('=Mês'); time.sleep(2); foto('12d-celular-mes'); toca('^Revisões'); toca('^Atos, aula 2'); acha('Revisar agora'); time.sleep(1); foto('12f-celular-revisao'); toca('=Fechar'); toca('^Início'); acha('Faltam hoje'); time.sleep(1); foto('12e-celular-inicio')
 adb('shell', 'wm size reset; wm density reset'); time.sleep(4); precisa('^Ajustes')
 toca('^Ajustes'); toca('Salvar arquivo no tablet'); time.sleep(2); foto('13-salvar'); toca('SAVE'); time.sleep(2)
 arq = adb('shell', 'cat /sdcard/Download/estudos-*.json /sdcard/Documents/estudos-*.json 2>/dev/null'); confere('backup salvo com 3 registros e a folha', arq.count('"min"') >= 3 and '"folhas":{"' in arq); print(arq[-200:])
