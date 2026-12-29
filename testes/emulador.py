@@ -72,9 +72,9 @@ toca('^Ciclo'); acha('Sessões por volta'); foto('11-ciclo'); toca('^Números');
 toca('^Ajustes'); toca('Salvar arquivo no tablet'); time.sleep(2); foto('13-salvar'); toca('SAVE'); time.sleep(2)
 arq = adb('shell', 'cat /sdcard/Download/estudos-*.json /sdcard/Documents/estudos-*.json 2>/dev/null'); confere('backup salvo com 3 registros e a folha', arq.count('"min"') >= 3 and '"folhas":{"' in arq); print(arq[-200:])
 toca('Enviar para o Drive'); time.sleep(3); foto('14-compartilhar'); volta()
-adb('shell', 'am', 'force-stop', PK); abre(); acha('Atos, aula 3 de 3'); foto('15-reaberto')
+adb('shell', 'am', 'force-stop', PK); abre(); acha('Volta 1 do ciclo 1 / 14'); acha('Hoje, 57 min'); foto('15-reaberto')
 adb('shell', 'cmd', 'uimode', 'night', 'yes'); time.sleep(3); foto('16-escuro')
-toca('^Administração Pública Atos'); toca('Abrir PDF'); time.sleep(2); foto('17-escolher-pdf'); confere('seletor de PDF', 'documentsui' in adb('shell', 'dumpsys activity activities | grep -i topResumedActivity')); volta()
+toca('^Legislação Complementar Lei'); toca('Abrir PDF'); time.sleep(2); foto('17-escolher-pdf'); confere('seletor de PDF', 'documentsui' in adb('shell', 'dumpsys activity activities | grep -i topResumedActivity')); volta()
 toca('^Ciclo'); volta(); acha('Esta semana'); volta(); time.sleep(1); confere('voltar sai do app', PK not in adb('shell', 'dumpsys activity activities | grep -i topResumedActivity'))
 # só do app: o uiautomator às vezes cai sozinho ao fechar
 log = adb('logcat', '-d'); erros = [l for l in log.splitlines() if 'CONSOLE' in l and 'Uncaught' in l or PK in l and re.search(r'AndroidRuntime|DEBUG +:|ANR in', l)]

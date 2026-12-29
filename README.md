@@ -6,7 +6,7 @@ Hub de estudos para concurso, feito para tablet Android. Funciona sem internet: 
 - **Sessão**: Pomodoro de 25/5 ou 50/10, passos da aula, PDF ao lado e folha para escrever com a caneta.
 - **Registrar**: minutos, questões e acertos, digitados ou lidos de um print no próprio tablet.
 - **Ciclo**: sessões por matéria conforme o peso na prova. Quando um dia falha, o ciclo espera.
-- **Números**: pontos a ganhar em cada matéria.
+- **Números**: tempo, questões e acerto por dia, semana e mês, e pontos a ganhar em cada matéria.
 
 ## Onde fica cada coisa
 
