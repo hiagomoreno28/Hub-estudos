@@ -81,5 +81,16 @@ main.entra{animation:entra .28s var(--curva)}@keyframes entra{from{opacity:0;tra
  nav{width:auto;flex-direction:row;padding:6px 12px;border:0;border-top:1px solid var(--fio);justify-content:space-around}nav>span{display:none}nav .fim{margin:0}
  .pe{bottom:-20px;margin-bottom:-20px;padding-bottom:20px}main{padding:20px}main.larga,main.larga.meio{padding:8px 20px 20px}.pauta{min-height:460px}
 }
-@media(max-width:560px){.cal button{padding:6px;font-size:11px}.cal .agora{padding:5px}.kqs{flex-wrap:wrap}.kqs>div{flex:1 0 40%}nav button{padding:0 10px;gap:8px}.tempo{font-size:88px;line-height:100px}.quatro{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.ct{display:none}
+/* celular */
+@media(max-width:560px){main{padding:16px;gap:16px}main.larga,main.larga.meio{padding:8px 16px 16px}
+ #app nav{padding:4px 8px}#app nav button{flex:1;flex-direction:column;justify-content:center;gap:3px;height:52px;padding:0;font-size:12px;line-height:14px}
+ .hj>.x:first-child{flex-wrap:wrap}.sete{width:100%;justify-content:space-between;margin-top:8px}.sete>span>i{height:40px}
+ header:has(.abas){flex-wrap:wrap}header:has(.abas)>*{width:100%}.topo>.x{justify-content:flex-start}.seg button{padding:0 4px}
+ .hj>.x:last-child{flex-wrap:wrap;gap:4px 16px;white-space:nowrap}.r .m{white-space:nowrap}
+ .c:has(>.roda){padding:8px 8px 16px}.roda button{border-width:2px;line-height:1.1}.roda button .d{margin-bottom:3px;width:7px;height:7px}
+ .r{padding-block:10px}.r>.b{padding:0 12px}
+ .cal{gap:4px}.cal button{padding:6px;font-size:11px}.cal .agora{padding:5px}.lg{display:none}.ct{display:inline}
+ .n.g2{font-size:60px;line-height:68px;letter-spacing:-2px}.kqs{flex-wrap:wrap}.kqs>div{flex:1 0 40%}nav button{padding:0 10px;gap:8px}.tempo{font-size:88px;line-height:100px}.quatro{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:560px){h1{font-size:23px;line-height:29px}}@media(max-width:365px){.n.g2{font-size:48px;line-height:56px}.r .x{flex-wrap:wrap;gap:0 8px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

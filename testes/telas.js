@@ -4,12 +4,18 @@ const raiz = path.join(__dirname, '../app/src/main/assets'), [arq, fotos] = proc
 const sv = http.createServer((q, r) => { const f = path.join(raiz, q.url === '/' ? 'index.html' : path.basename(q.url)); if (!fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' }[path.extname(f)] || 'font/woff2' }).end(fs.readFileSync(f)); });
 (async () => {
   await new Promise((ok) => sv.listen(0, ok));
-  const url = `http://localhost:${sv.address().port}/`, b = await chromium.launch(), erros = [];
+  const url = `http://localhost:${sv.address().port}/`, b = await chromium.launch(), erros = [], cobertos = [];
   const nova = async (o) => { const c = await b.newContext({ viewport: { width: 1408, height: 808 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', hasTouch: true, ...o }), p = await c.newPage(); p.setDefaultTimeout(4000); p.on('pageerror', (e) => erros.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/favicon/.test(m.text()) && erros.push(m.text())); await p.clock.install({ time: new Date('2026-12-28T20:00:00-03:00') }); await p.goto(url); return p; };
   const foto = async (p, n) => {
     await p.clock.runFor(600); await p.waitForTimeout(350);
     const corta = await p.evaluate(() => { const l = [], v = innerWidth; for (const e of document.querySelectorAll('main *, .papel *')) { const r = e.getBoundingClientRect(); if (r.width && r.right > v + 1) l.push('passa da tela: ' + e.textContent.slice(0, 30)); if (e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline' && e.clientWidth && !e.matches('.tempo,.n')) l.push('largo: ' + e.className + ' ' + e.textContent.slice(0, 30)); } return l.slice(0, 5); });
     if (corta.length) console.log(n, corta);
+    const cobre = await p.evaluate(() => {
+      const raiz = document.querySelector('.papel') || document.querySelector('#app'), w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT), t = [];
+      while (w.nextNode()) { const x = w.currentNode; if (!x.data.trim() || x.parentElement.closest('.roda')) continue; const g = document.createRange(); g.selectNodeContents(x); const b = g.getBoundingClientRect(), nav = !!x.parentElement.closest('nav,.pe'); if (b.width) t.push([x.data.trim().slice(0, 20), b, nav]); if (b.right > innerWidth + 1) return ['fora: ' + x.data]; const bt = x.parentElement.closest('button,.r,.c'); if (bt && b.right > bt.getBoundingClientRect().right + 1) return ['sai da caixa: ' + x.data]; }
+      const l = []; t.forEach(([m, a, na], i) => t.slice(i + 1).forEach(([o, b, nb]) => { if (na === nb && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 8) l.push(m + ' × ' + o); })); return l.slice(0, 6);
+    });
+    if (cobre.length) { console.log(n, cobre); cobertos.push(n); }
     if (fotos) await p.screenshot({ path: `${fotos}/${n}.png` });
   };
   const bt = (p, t, onde = 'body') => p.locator(onde).getByRole('button', { name: t, exact: true }).first().click();
@@ -96,11 +102,11 @@ const sv = http.createServer((q, r) => { const f = path.join(raiz, q.url === '/'
   assert.equal(await p2.evaluate(() => nativo.voltar()), false); await p2.context().close();
 
   // tablet em pé e tela dividida
-  for (const [n, w, h] of [['baixa', 1280, 740], ['em-pe', 880, 1330], ['dividida', 700, 808]]) {
+  for (const [n, w, h] of [['baixa', 1280, 740], ['em-pe', 880, 1330], ['dividida', 700, 808], ['cel', 379, 740], ['cel-estreito', 340, 640], ['cel-largo', 430, 850], ['cel-deitado', 820, 360]]) {
     await p.setViewportSize({ width: w, height: h });
     for (const t of ['Início', 'Ciclo', 'Números']) { await p.click('nav >> text=' + t); await foto(p, `16-${n}-${t.normalize('NFD').replace(/[^a-z]/gi, '')}`); }
-    for (const t of ['Dia', 'Semana', 'Mês']) { await p.click('nav >> text=Números'); await bt(p, t, '.abas'); await foto(p, `16-${n}-${t[0]}`); }
+    for (const t of ['Dia', 'Semana', 'Mês']) { await p.click('nav >> text=Números'); await bt(p, t, '.abas'); if (arq && t === 'Semana') for (let i = 0; i < 2; i++) await p.click('[aria-label="Semana anterior"]'); await foto(p, `16-${n}-${t[0]}`); }
     await p.click('nav >> text=Início'); await p.click('section[aria-label^=Prévia] >> text=Começar'); await foto(p, `16-${n}-sessao`); await bt(p, 'Terminar'); await foto(p, `16-${n}-registrar`); { const b = await p.locator('[data-a=salvar]').boundingBox(); assert.ok(n !== 'baixa' || b.y + b.height <= h, 'Salvar à vista'); } await bt(p, 'Descartar'); await p.click('.papel .er');
   }
-  assert.deepEqual(erros, []); console.log('telas ok'); await b.close(); sv.close();
+  assert.deepEqual(erros, []); assert.deepEqual(cobertos, []); console.log('telas ok'); await b.close(); sv.close();
 })().catch((e) => { console.error(e); process.exit(1); });

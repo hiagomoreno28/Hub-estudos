@@ -8,7 +8,7 @@ android {
         minSdk = 29
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        versionName = "1.2." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         // arm64: o tablet; x86_64: o emulador dos testes
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
